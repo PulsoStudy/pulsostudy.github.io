@@ -1,0 +1,19 @@
+{
+  "name": "Pulso Study",
+  "short_name": "Pulso",
+  "description": "Cuestionarios, flashcards y repaso inteligente para aprender a tu ritmo.",
+  "lang": "es-MX",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#081820",
+  "theme_color": "#081820",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

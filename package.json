@@ -1,0 +1,1 @@
+{"name":"pulso-study","version":"1.3.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node tests.mjs","audit":"node quality-audit.mjs"},"engines":{"node":">=18"}}
