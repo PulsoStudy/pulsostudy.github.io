@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+  <symbol id="home" viewBox="0 0 24 24"><path d="m3 10 9-7 9 7M5 9v11h14V9M9 20v-7h6v7"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2.5-6-2.5-9-1v13c3-1.5 6-1.5 9 1 3-2.5 6-2.5 9-1V5c-3-1.5-6-1.5-9 1Zm0 0v13"/></symbol>
+  <symbol id="cards" viewBox="0 0 24 24"><rect x="6" y="4" width="14" height="15" rx="2"/><path d="M16 22H6a3 3 0 0 1-3-3V8m7 2h6m-6 4h4"/></symbol>
+  <symbol id="repeat" viewBox="0 0 24 24"><path d="M20 10a8 8 0 1 0 0 5m0-11v6h-6"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><circle cx="10" cy="8" r="3"/><path d="M4 20v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m.5-15a3 3 0 0 1 0 6m1.5 3a3.5 3.5 0 0 1 3 3.5V20"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="theme" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17m0-13a4.5 4.5 0 0 1 0 9"/></symbol>
+  <symbol id="trend" viewBox="0 0 24 24"><path d="m4 17 6-6 4 4 6-8m-5 0h5v5"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M6 21V3h7l5 5v13H6Zm7-18v5h5m-9 5h6m-6 4h6"/></symbol>
+  <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
+  <symbol id="external" viewBox="0 0 24 24"><path d="M7 17 17 7M8 7h9v9"/></symbol>
+</svg>
