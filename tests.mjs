@@ -166,7 +166,7 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
 assert.match(indexHtml,/data-theme="forest"/);
-assert.match(indexHtml,/app\.js\?v=21/);
+assert.match(indexHtml,/app\.js\?v=22/);
 assert.match(indexHtml,/editorial-fonts\.css\?v=21/);
 assert.match(appSource,/class="history-timeline"/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);

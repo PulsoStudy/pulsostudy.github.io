@@ -118,7 +118,6 @@ const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;'
 const lineIcon=name=>`<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#${name}"></use></svg>`;
 const pulsoMark='<span class="product-mark" aria-hidden="true"></span>';
 const difficultyLabel=value=>({all:'Adaptativa',easy:'Fácil',medium:'Media',hard:'Difícil',exam:'Examen'}[value]||value);
-const difficultySkill=value=>({easy:'Recuerdo guiado',medium:'Aplicación',hard:'Análisis multiconcepto',exam:'Casos y síntesis'}[value]||'Práctica adaptativa');
 const modeLabel=mode=>({study:'Estudio',challenge:'Reto',exam:'Simulacro',review:'Casos de repaso',class:'Clase'}[mode]||'Estudio');
 const themeNames={focus:'Enfoque',emerald:'Esmeralda',forest:'Bosque',mint:'Menta'};
 const classroom=createClassroom({element:$('#classes'),account,topics:seedModules,escape:esc,icon:lineIcon,
@@ -617,17 +616,66 @@ function openSetup(id){
   session.count=10;
   session.mode='study';
   show('setup','Configura tu sesión','Aprende a tu ritmo');
-  const module=id==='all'?{title:'Quiz combinado',icon:'⚡',short:'Hasta 40 preguntas únicas de todos los módulos',source:'Todos tus materiales'}:modules().find(item=>item.id===id);
+  const module=id==='all'?{title:'Quiz combinado',source:'Todos tus materiales'}:modules().find(item=>item.id===id);
   if(!module){toast('Ese módulo ya no está disponible.');renderLibrary();return}
   const focused=questions().filter(question=>id==='all'||question.module===id);
   const maxCount=Math.min(40,focused.length);
-  const counts={all:focused.length,easy:focused.filter(q=>q.difficulty==='easy').length,medium:focused.filter(q=>q.difficulty==='medium').length,hard:focused.filter(q=>q.difficulty==='hard').length,exam:focused.filter(q=>q.difficulty==='exam').length};
+  const choices=[
+    ['all','Adaptativa','Combina niveles'],
+    ['easy','Fácil','Recuerdo'],
+    ['medium','Media','Aplicación'],
+    ['hard','Difícil','Análisis'],
+    ['exam','Examen','Síntesis']
+  ];
+  const mixes={
+    easy:['fácil','fáciles'],medium:['media','medias'],hard:['difícil','difíciles'],exam:['de examen','de examen']
+  };
   session.count=Math.min(10,maxCount);
-  $('#setup').innerHTML=`<div class="setup-grid"><div class="setup-card"><span class="tag">${id==='all'?'TODOS LOS TEMAS':'TEMA SELECCIONADO'}</span><h2>${esc(module.title)}</h2><p>${esc(module.short)}</p><div class="control"><label id="difficultyLabel">Nivel cognitivo</label><div class="segments" id="difficulties" aria-labelledby="difficultyLabel"><button data-v="all" class="selected">Adaptativa<small>${counts.all} · Mixta</small></button><button data-v="easy">Fácil<small>${counts.easy} · Recuerdo</small></button><button data-v="medium">Media<small>${counts.medium} · Aplicación</small></button><button data-v="hard">Difícil<small>${counts.hard} · Análisis</small></button><button data-v="exam">Examen<small>${counts.exam} · Síntesis</small></button></div><p class="filter-note" id="filterNote">La sesión prioriza errores y contenido nuevo, sin repetir preguntas ni mezclar temas.</p><div class="session-summary" id="sessionSummary" aria-live="polite"></div></div><div class="control"><label for="count">Número exacto de preguntas</label><div class="count"><input id="count" type="range" min="1" max="${maxCount}" step="1" value="${session.count}"><output aria-live="polite">${session.count}</output></div><div class="range-labels"><span>1</span><span>${maxCount} máximo</span></div></div><div class="control"><label>Modo</label><div class="mode-options"><button class="mode-option selected" data-mode="study"><b>📖 Estudio</b><small>Sin tiempo, explicación inmediata</small></button><button class="mode-option" data-mode="challenge"><b>⚡ Reto</b><small>Puntos extra por respuestas consecutivas</small></button></div></div><button class="secondary wide" id="start">Comenzar sesión →</button></div><div class="panel"><div class="preview-icon">${module.icon}</div><h3>Sesión confiable</h3><ul><li>Entrega exactamente la cantidad solicitada, hasta 40</li><li>El nivel visible siempre corresponde a la pregunta real</li><li>Difícil y Examen priorizan análisis, secuencias y casos</li><li>Un tema seleccionado nunca se mezcla con otro</li><li>Las opciones cambian de posición en cada intento</li><li>Fuente: ${esc(module.source||'material local')}</li></ul></div></div>`;
+  $('#setup').innerHTML=`
+    <div class="session-builder">
+      <div class="builder-options">
+        <div class="builder-topic">
+          <span class="app-icon">${lineIcon('book')}</span>
+          <div><h2>${esc(module.title)}</h2><p>${esc(module.source||'Material local')}</p></div>
+        </div>
+        <fieldset class="builder-field">
+          <legend>Modo</legend>
+          <div class="mode-options builder-modes">
+            <button type="button" class="mode-option selected" data-mode="study"><b>${lineIcon('book')} Estudio</b><small>Explicación inmediata, sin tiempo</small></button>
+            <button type="button" class="mode-option" data-mode="challenge"><b>${lineIcon('trend')} Reto</b><small>Puntos extra por tu racha</small></button>
+          </div>
+        </fieldset>
+        <fieldset class="builder-field">
+          <legend>Dificultad</legend>
+          <div class="segments builder-levels" id="difficulties">
+            ${choices.map(([level,title,help])=>`<button type="button" data-v="${level}"${level==='all'?' class="selected"':''}>${title}<small>${help}</small></button>`).join('')}
+          </div>
+          <p class="filter-note" id="filterNote"></p>
+        </fieldset>
+        <div class="builder-field builder-length">
+          <div><label for="count">Número de preguntas</label><output id="countValue" for="count">${session.count}</output></div>
+          <input id="count" type="range" min="1" max="${Math.max(1,maxCount)}" step="1" value="${Math.max(1,session.count)}" aria-describedby="countLimits"${maxCount?'':' disabled'}>
+          <p id="countLimits" class="range-labels"><span>1</span><span>${maxCount} máximo</span></p>
+        </div>
+      </div>
+      <div class="builder-preview">
+        <div id="sessionSummary" aria-live="polite"></div>
+        <button class="secondary wide" id="start" type="button"${maxCount?'':' disabled'}>Comenzar sesión ${lineIcon('arrow')}</button>
+      </div>
+    </div>`;
   const updateSummary=()=>{
     const preview=buildAdaptiveQuestionSet(focused,session.count,{module:id,difficulty:session.difficulty,priorityIds:Object.keys(state.mistakes),seenIds:state.seenQuestions},()=>.37);
     const mix=describeQuestionMix(preview);
-    $('#sessionSummary').innerHTML=`<span>${preview.length} preguntas exactas</span><span>${mix.easy} fáciles</span><span>${mix.medium} medias</span><span>${mix.hard} difíciles</span><span>${mix.exam} examen</span>`;
+    const level=choices.find(([value])=>value===session.difficulty)?.[1];
+    $('#sessionSummary').innerHTML=`<p class="builder-mode-name">${modeLabel(session.mode)} · ${level}</p>
+      <h3>${preview.length} ${preview.length===1?'pregunta':'preguntas'}</h3>
+      <p class="builder-mix">${Object.entries(mix).filter(([,count])=>count)
+        .map(([kind,count])=>`${count} ${mixes[kind][count===1?0:1]}`).join(' · ')||'Este material aún no tiene preguntas.'}</p>`;
+    $('#filterNote').textContent=session.difficulty==='all'
+      ? 'Prioriza tus errores y las preguntas sin ver.'
+      : preview.length>mix[session.difficulty]
+        ? 'Se añadirán preguntas de otros niveles para completar la cantidad elegida.'
+        : '';
   };
   $$('#difficulties button').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.classList.contains('selected')));
@@ -636,13 +684,10 @@ function openSetup(id){
       button.classList.add('selected');
       button.setAttribute('aria-pressed','true');
       session.difficulty=button.dataset.v;
-      $('#filterNote').textContent=button.dataset.v==='all'
-        ? 'Adaptativa equilibra niveles y coloca primero errores o conceptos aún no vistos.'
-        : `Se prioriza ${difficultyLabel(button.dataset.v)} (${difficultySkill(button.dataset.v)}). Si solicitas más preguntas de las disponibles, se completa con los niveles más cercanos y cada tarjeta muestra su nivel real.`;
       updateSummary();
     };
   });
-  $('#count').oninput=event=>{session.count=+event.target.value;event.target.nextElementSibling.value=event.target.value;updateSummary()};
+  $('#count').oninput=event=>{session.count=+event.target.value;$('#countValue').value=event.target.value;updateSummary()};
   $$('[data-mode]').forEach(button=>{
     button.setAttribute('aria-pressed',String(button.classList.contains('selected')));
     button.onclick=()=>{
@@ -650,6 +695,7 @@ function openSetup(id){
       button.classList.add('selected');
       button.setAttribute('aria-pressed','true');
       session.mode=button.dataset.mode;
+      updateSummary();
     };
   });
   $('#start').onclick=startQuiz;
