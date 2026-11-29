@@ -22,6 +22,8 @@ El acceso requiere una cuenta gratuita. El portal permite registrarse con nombre
 - Clases con código, retos cronometrados y resultados personales. El anfitrión ve resultados agrupados al cerrar el reto si hay al menos tres entregas.
 - Flashcards ilimitadas, desbloqueo progresivo y calendario de repetición espaciada.
 - Repaso unificado de errores de quiz y tarjetas vencidas.
+- Resultados con aciertos, errores y preguntas sin responder, con acceso directo a los conceptos que requieren práctica.
+- Actividad de los últimos siete días que diferencia sesiones de práctica y repaso. Conserva las fechas disponibles del historial anterior.
 - Dashboard con siguiente mejor acción, dominio por cobertura y precisión, y métricas reales.
 - Tema Bosque predeterminado con acentos menta, variantes Enfoque, Esmeralda y Menta, y fondo oscuro o claro.
 - Carga local de PDFs con detección de duplicados y hasta 60 preguntas por archivo según el texto disponible.
