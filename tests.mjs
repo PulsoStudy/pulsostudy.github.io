@@ -8,6 +8,7 @@ import {authErrorKind,createAccountService,describeAuthError,mergeProgress,norma
 import {studyCases} from './study-cases.js';
 import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js';
 import {generalChapters,generalKnowledge,generalQuestions} from './general-knowledge.js';
+import {activityFromProgress,mergeStudyActivity,studyWeek} from './study-activity.js';
 
 assert.equal(seedModules.length,3);
 assert.equal(seedQuestions.length,180);
@@ -165,7 +166,7 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
 assert.match(indexHtml,/data-theme="forest"/);
-assert.match(indexHtml,/app\.js\?v=19/);
+assert.match(indexHtml,/app\.js\?v=20/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);
 assert.match(indexHtml,/id="accountOverlay"/);
 assert.match(appSource,/const authRequired=true/);
@@ -195,6 +196,23 @@ assert.ok(contrastRatio('#acbfb4','#142820')>=4.5);
 assert.ok(contrastRatio('#6edbb0','#0b251a')>=4.5);
 assert.ok(contrastRatio('#1b704f','#f2f7f0')>=4.5);
 console.log('✓ Tema Bosque configurable, contraste AA/AAA, migración local y deduplicación de PDFs presentes');
+
+const weeklySource=activityFromProgress([
+  {date:'2026-11-25',mode:'study',total:12},
+  {date:'2026-11-26',mode:'review',total:3},
+  {date:'2026-11-27',mode:'exam',total:20,answered:0}
+],{
+  legacy:{lastSource:'flashcard',reviewedAt:new Date(2026,10,25,17).getTime()},
+  quizOnly:{lastSource:'quiz',reviewedAt:new Date(2026,10,28,20).getTime()}
+});
+const week=studyWeek(mergeStudyActivity(weeklySource,{practice:['2026-11-25','2026-11-29','invalid']}),new Date(2026,10,29,17));
+assert.equal(week.length,7);
+assert.equal(week.at(-1).today,true);
+assert.deepEqual(week.filter(day=>day.practice).map(day=>day.day),['2026-11-25','2026-11-29']);
+assert.deepEqual(week.filter(day=>day.review).map(day=>day.day),['2026-11-25','2026-11-26']);
+assert.deepEqual(mergeProgress({studyActivity:{practice:['2026-11-24']}},{studyActivity:{review:['2026-11-25']}}).studyActivity,
+  {practice:['2026-11-24'],review:['2026-11-25']});
+console.log('✓ Actividad semanal real, sin duplicados y compatible con el progreso anterior');
 
 const merged=mergeProgress(
   {attempts:[{id:1,date:'2026-01-01',total:10}],seenQuestions:['a'],completedModules:[],mistakes:{a:1},customModules:[],settings:{theme:'mint'}},
