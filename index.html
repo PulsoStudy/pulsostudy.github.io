@@ -12,10 +12,12 @@
   <meta property="og:type" content="website">
   <meta name="color-scheme" content="dark light">
   <title>Pulso Study</title>
-  <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest?v=19">
+  <link rel="icon" href="favicon.svg?v=21" type="image/svg+xml">
+  <link rel="manifest" href="manifest.webmanifest?v=21">
   <link rel="stylesheet" href="styles.css?v=13">
-  <link rel="stylesheet" href="enhancements.css?v=20">
+  <link rel="stylesheet" href="editorial-fonts.css?v=21">
+  <link rel="stylesheet" href="editorial-art.css?v=21">
+  <link rel="stylesheet" href="enhancements.css?v=21">
 </head>
 <body>
   <a class="skip-link" href="#workspace">Saltar al contenido</a>
@@ -23,26 +25,26 @@
   <div class="ambient a2" aria-hidden="true"></div>
 
   <aside>
-    <button class="brand" data-go="dashboard" aria-label="Ir al inicio"><span>PS</span><b>Pulso</b></button>
+    <button class="brand" data-go="dashboard" aria-label="Ir al inicio"><span class="product-mark" aria-hidden="true"></span><b>Pulso</b></button>
     <nav aria-label="Navegación principal">
-      <button data-go="dashboard" class="active" aria-current="page"><i class="app-icon" aria-hidden="true">⌂</i><em>Inicio</em></button>
-      <button data-go="library"><i class="app-icon" aria-hidden="true">▤</i><em>Biblioteca</em></button>
-      <button data-go="flashcards"><i class="app-icon" aria-hidden="true">◇</i><em>Flashcards</em><small id="dueBadge" hidden>0</small></button>
-      <button data-go="mistakes"><i class="app-icon" aria-hidden="true">↻</i><em>Repaso</em><small id="mistakeBadge" hidden>0</small></button>
-      <button data-go="classes"><i class="app-icon" aria-hidden="true">⊞</i><em>Clases</em></button>
-      <button data-go="history"><i class="app-icon" aria-hidden="true">◷</i><em>Historial</em></button>
+      <button data-go="dashboard" class="active" aria-current="page"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#home"></use></svg><em>Inicio</em></button>
+      <button data-go="library"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#book"></use></svg><em>Biblioteca</em></button>
+      <button data-go="flashcards"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#cards"></use></svg><em>Flashcards</em><small id="dueBadge" hidden>0</small></button>
+      <button data-go="mistakes"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#repeat"></use></svg><em>Repaso</em><small id="mistakeBadge" hidden>0</small></button>
+      <button data-go="classes"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#people"></use></svg><em>Clases</em></button>
+      <button data-go="history"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#clock"></use></svg><em>Historial</em></button>
     </nav>
     <button class="profile" id="profileButton" type="button" aria-label="Abrir mi cuenta"><span id="sidebarAvatar" aria-hidden="true">CR</span><em><b id="sidebarName">Cuenta requerida</b><small id="sidebarStatus">Inicia sesión para continuar</small></em></button>
   </aside>
 
   <main id="workspace" tabindex="-1">
     <header>
-      <button class="mobile-brand" data-go="dashboard" aria-label="Ir al inicio">PS</button>
+      <button class="mobile-brand product-mark" data-go="dashboard" aria-label="Ir al inicio"></button>
       <div><p id="eyebrow">Tu espacio de estudio</p><h1 id="pageTitle">Bienvenido a Pulso</h1></div>
       <div class="header-actions">
-        <div class="streak" title="Mejor racha histórica"><i class="app-icon" aria-hidden="true">↗</i><b id="headerStreak">0</b><span>mejor racha</span></div>
+        <div class="streak" title="Mejor racha histórica"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#trend"></use></svg><b id="headerStreak">0</b><span>mejor racha</span></div>
         <button class="account-trigger" id="accountTrigger" type="button" aria-label="Crear una cuenta o iniciar sesión" aria-haspopup="dialog" aria-expanded="false" aria-controls="accountDialog"><span class="account-avatar" id="headerAvatar" aria-hidden="true">I</span><span id="accountTriggerLabel">Entrar</span></button>
-        <button class="theme-trigger" id="themeToggle" type="button" aria-label="Apariencia" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel"><span aria-hidden="true">◐</span><span class="theme-label">Apariencia</span></button>
+        <button class="theme-trigger" id="themeToggle" type="button" aria-label="Apariencia" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel"><svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#theme"></use></svg><span class="theme-label">Apariencia</span></button>
       </div>
     </header>
 
@@ -87,6 +89,6 @@
     <div id="sourceLinks" aria-live="polite"></div>
     <form method="dialog"><button class="ghost">Cerrar fuente</button></form>
   </dialog>
-  <script type="module" src="app.js?v=20"></script>
+  <script type="module" src="app.js?v=21"></script>
 </body>
 </html>
