@@ -1,3 +1,5 @@
+import {mergeStudyActivity} from './study-activity.js?v=20';
+
 const sessionKey = 'pulso-auth-session-v1';
 
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -80,6 +82,7 @@ export function mergeProgress(base, incoming) {
     moduleStats: {...safeObject(local.moduleStats), ...safeObject(remote.moduleStats)},
     cardProgress,
     reviewUpdatedAt,
+    studyActivity: mergeStudyActivity(local.studyActivity, remote.studyActivity),
     seenQuestions: [...new Set([...safeArray(local.seenQuestions), ...safeArray(remote.seenQuestions)])],
     completedModules: [...new Set([...safeArray(local.completedModules), ...safeArray(remote.completedModules)])],
     processedClassChallenges: [...new Set([...safeArray(local.processedClassChallenges), ...safeArray(remote.processedClassChallenges)])],
