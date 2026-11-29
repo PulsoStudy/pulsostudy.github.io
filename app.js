@@ -53,6 +53,7 @@ const userStoreKey=id=>`pulso-study-user-${id}`;
 let state=readState(storeKey,['pulso-study-v4','pulso-study-v3','pulso-study-v2','pulso-study-v1']);
 let session={module:'all',difficulty:'all',count:10,mode:'study',questions:[],index:0,score:0,streak:0,maxStreak:0,answers:[],answered:false};
 let cardSession={cards:[],index:0,revealed:false};
+const cardRatings=[['again','Otra vez'],['hard','Difícil'],['good','Bien'],['easy','Fácil']];
 let activePlan=null,examTimer=null;
 const pdfFiles=new Map();
 
@@ -1123,16 +1124,22 @@ function renderFlashcards(){
     else toast('Responde preguntas de este tema para desbloquear sus flashcards.');
   });
 }
-function startCards(cards,inPlan=false){const unique=[...new Map((cards||[]).filter(Boolean).map(card=>[card.id,card])).values()];if(!unique.length){toast('No hay tarjetas pendientes en este momento.');return}cardSession={cards:shuffle(unique),index:0,revealed:false,inPlan};show('flashcards','Sesión de flashcards',inPlan?`Plan de hoy · ${activePlan.index+1}/${activePlan.steps.length}`:'Repetición espaciada');renderCard()}
+function startCards(cards,inPlan=false){
+  const unique=[...new Map((cards||[]).filter(Boolean).map(card=>[card.id,card])).values()];
+  if(!unique.length){toast('No hay tarjetas pendientes en este momento.');return}
+  cardSession={cards:shuffle(unique),index:0,revealed:false,inPlan,ratings:[]};
+  show('flashcards','Sesión de flashcards',inPlan?`Plan de hoy · ${activePlan.index+1}/${activePlan.steps.length}`:'Repetición espaciada');
+  renderCard();
+}
 function renderCard(){
   const q=cardSession.cards[cardSession.index],module=moduleById(q.module),progress=Math.round((cardSession.index+1)/cardSession.cards.length*100);
-  const ratings=[['again','Otra vez'],['hard','Difícil'],['good','Bien'],['easy','Fácil']];
   $('#flashcards').innerHTML=`<div class="card-session">
-    <div class="quiz-top">
+    <div class="quiz-top card-toolbar">
       <button type="button" class="ghost" id="closeCards" aria-label="Cerrar flashcards">×</button>
       <div class="question-progress"><span>Tarjeta <b>${cardSession.index+1}</b> de ${cardSession.cards.length}</span>
         <div class="quiz-progress" role="progressbar" aria-label="Progreso de flashcards" aria-valuemin="1" aria-valuemax="${cardSession.cards.length}" aria-valuenow="${cardSession.index+1}"><i style="width:${progress}%"></i></div>
       </div>
+      <span class="card-side" id="cardSide" role="status">Pregunta</span>
     </div>
     <button type="button" class="study-card" id="flipCard" aria-label="Mostrar respuesta" aria-describedby="studyCardQuestion" aria-expanded="false" aria-controls="studyCardAnswer">
       <span class="card-face card-front">
@@ -1147,15 +1154,20 @@ function renderCard(){
         <span class="card-reveal">Volver a la pregunta</span>
       </span>
     </button>
-    <div class="rating" id="rating" hidden>
-      <p id="ratingTitle">¿Qué tan bien la recordaste?</p>
-      <div role="group" aria-labelledby="ratingTitle">${ratings.map(([rate,label],index)=>{
-        const {interval}=scheduleCard(state.cardProgress[q.id],rate);
-        return `<button type="button" data-rate="${rate}" aria-keyshortcuts="${index+1}">${label}<small>${rate==='again'?'En 1 min':interval===1?'En 1 día':`En ${interval} días`}</small></button>`;
-      }).join('')}</div>
+    ${q.sourcePages?.length?`<div class="card-source" id="cardSource" hidden>${sourceButton(q)}</div>`:''}
+    <div class="cards-dock" id="cardsDock">
+      <button class="secondary" id="revealDock" type="button">Revelar respuesta ${lineIcon('repeat')}</button>
+      <div class="rating" id="rating" hidden>
+        <p id="ratingTitle">¿Qué tan bien la recordaste?</p>
+        <div role="group" aria-labelledby="ratingTitle">${cardRatings.map(([rate,label],index)=>{
+          const {interval}=scheduleCard(state.cardProgress[q.id],rate);
+          return `<button type="button" data-rate="${rate}" aria-keyshortcuts="${index+1}">${label}<small>${rate==='again'?'En 1 min':interval===1?'En 1 día':`En ${interval} días`}</small></button>`;
+        }).join('')}</div>
+      </div>
     </div>
   </div>`;
   const flip=$('#flipCard'),front=$('.card-front'),back=$('#studyCardAnswer');
+  const dock=$('#cardsDock'),rating=$('#rating'),reveal=$('#revealDock'),source=$('#cardSource');
   flip.onclick=()=>{
     const visible=cardSession.revealed=!cardSession.revealed;
     front.hidden=visible;
@@ -1163,10 +1175,22 @@ function renderCard(){
     flip.setAttribute('aria-expanded',String(visible));
     flip.setAttribute('aria-label',visible?'Volver a la pregunta':'Mostrar respuesta');
     flip.setAttribute('aria-describedby',visible?'studyCardSolution studyCardExplanation':'studyCardQuestion');
-    $('#rating').hidden=!visible;
+    $('#cardSide').textContent=visible?'Respuesta':'Pregunta';
+    rating.hidden=!visible;
+    reveal.hidden=visible;
+    if(source)source.hidden=!visible;
+    dock.classList.toggle('is-revealed',visible);
+    flip.focus({preventScroll:true});
+    if(visible&&matchMedia('(max-width: 620px)').matches&&
+      flip.getBoundingClientRect().top<$('.card-toolbar').getBoundingClientRect().bottom){
+      flip.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+    }
   };
+  reveal.onclick=()=>flip.click();
+  if(source)source.querySelector('[data-source]').onclick=()=>openSource(q);
   $('#closeCards').onclick=()=>{if(cardSession.inPlan){if(confirm('¿Salir del plan? Las tarjetas calificadas ya se guardaron.'))home()}else renderFlashcards()};
   $$('[data-rate]').forEach(button=>button.onclick=()=>rateCard(q,button.dataset.rate));
+  window.scrollTo({top:0,behavior:'instant'});
   flip.focus({preventScroll:true});
 }
 function rateCard(q,rating){
@@ -1177,12 +1201,41 @@ function rateCard(q,rating){
   if(rating==='good'||rating==='easy')delete state.mistakes[q.id];
   else if(rating==='hard'&&state.mistakes[q.id])state.mistakes[q.id]=Math.max(1,state.mistakes[q.id]-1);
   else if(rating==='again')state.mistakes[q.id]=(state.mistakes[q.id]||0)+1;
+  cardSession.ratings.push({card:q,rating});
   markStudyDay('review');
-  save();cardSession.index++;updateChrome();
+  cardSession.saved=save();cardSession.index++;updateChrome();
   if(cardSession.index<cardSession.cards.length){renderCard();return}
   if(cardSession.inPlan){advancePlan({items:cardSession.cards.length});return}
-  toast('Repaso completado. Calendario y errores actualizados.');
-  renderFlashcards();
+  renderCardRecap();
+}
+
+function renderCardRecap(){
+  const ratings=cardSession.ratings;
+  const hard=ratings.filter(item=>item.rating==='again'||item.rating==='hard').map(item=>item.card);
+  const missed=Object.fromEntries(hard.map(card=>[card.id,1]));
+  const seen=[...state.seenQuestions,...ratings.map(item=>item.card.id)];
+  const evidence=examPool(reviewEvidence()).filter(q=>q.concept&&['hard','exam'].includes(q.difficulty));
+  const cases=selectReviewCases(hard.filter(card=>card.concept),evidence,missed,seen);
+  show('result','Repaso completado','Flashcards');
+  $('#result').innerHTML=`<div class="study-result card-recap">
+    <span class="app-icon">${lineIcon('check')}</span>
+    <h2 id="cardRecapTitle" tabindex="-1">${ratings.length} ${ratings.length===1?'tarjeta repasada':'tarjetas repasadas'}</h2>
+    <p class="card-recap-note">${cardSession.saved?'Las valoraciones de esta sesión quedaron registradas en tu calendario.':'El navegador no pudo guardar las valoraciones de esta sesión.'}</p>
+    <dl class="card-recap-counts"><div><dt>Recordadas</dt><dd>${ratings.length-hard.length}</dd></div><div><dt>Para reforzar</dt><dd>${hard.length}</dd></div></dl>
+    ${cases.length?`<p class="card-recap-note">${cases.length===1?'Aplica un concepto que te costó en una pregunta distinta.':`Aplica lo que repasaste en ${cases.length} preguntas distintas.`}</p>`:''}
+    <div class="study-result-actions">
+      ${cases.length?`<button type="button" class="secondary" id="applyCards">${cases.length===1?'Resolver un caso nuevo':`Resolver ${cases.length} casos nuevos`}</button>`:''}
+      ${hard.length?`<button type="button" class="${cases.length?'ghost':'secondary'}" id="repeatCards">${hard.length===1?'Repetir la tarjeta difícil':`Repetir ${hard.length} tarjetas difíciles`}</button>`:''}
+      <button type="button" class="${hard.length?'ghost':'secondary'}" id="cardRecapBack">Volver a flashcards</button>
+    </div>
+  </div>`;
+  $('#cardRecapBack').onclick=renderFlashcards;
+  if(hard.length)$('#repeatCards').onclick=()=>startCards(hard);
+  if(cases.length)$('#applyCards').onclick=()=>{
+    const topics=new Set(cases.map(q=>q.module));
+    beginQuiz(buildQuestionSet(cases,cases.length),{module:topics.size===1?cases[0].module:'all',mode:'review',difficulty:'exam'});
+  };
+  $('#cardRecapTitle').focus({preventScroll:true});
 }
 
 function renderMistakes(){
