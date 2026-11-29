@@ -201,6 +201,68 @@ export function generatePdfQuestions({ moduleId, title, source, count = 60, rand
   });
 }
 
+export function generatePageBackedQuestions({moduleId,pageTexts,limit=60,random=Math.random}){
+  const facts=new Map();
+  pageTexts.forEach((pageText,index)=>{
+    const lines=String(pageText||'').split(/(?<=[.!?;])\s+|\n+/).map(clean).filter(Boolean);
+    const units=lines.flatMap(line=>line.length>240?wordChunks(line):[line]);
+    for(const text of units){
+      if(text.split(' ').length<8||text.length<42)continue;
+      const key=text.toLocaleLowerCase('es').replace(/[^\p{L}\p{N}]/gu,'');
+      if(key&&!facts.has(key))facts.set(key,{text,page:index+1});
+    }
+  });
+  const source=[...facts.values()];
+  if(source.length<4)return [];
+
+  return source.slice(0,Math.min(60,limit)).flatMap((fact,index)=>{
+    const difficulty=['easy','medium','hard','exam'][index%4];
+    const paired=difficulty==='hard'||difficulty==='exam';
+    const second=paired?source[(index+Math.floor(source.length/2))%source.length]:null;
+    const {start,end}=completion(fact.text,paired?0:index);
+    const tails=unique(source.filter(other=>other!==fact)
+      .map(other=>completion(other.text,paired?0:index).end))
+      .filter(option=>option.toLocaleLowerCase('es')!==end.toLocaleLowerCase('es'));
+    if(tails.length<3)return [];
+    let text=`¿Qué continuación mantiene el sentido del PDF?\n«${start}…»`;
+    let correct=end,distractors=shuffled(tails,random).slice(0,3);
+    const pages=[fact.page];
+    let explanation=fact.text;
+    if(second){
+      const other=completion(second.text,1);
+      const otherTails=source.filter(item=>item!==fact&&item!==second)
+        .map(item=>completion(item.text,1).end).filter(tail=>tail!==other.end);
+      if(otherTails.length){
+        const pair=(a,b)=>`1) ${a}  ·  2) ${b}`;
+        text=difficulty==='exam'
+          ? `Contrasta los dos fragmentos. ¿Qué opción recupera ambas ideas en el orden indicado?\n1) «${start}…»\n2) «${other.start}…»`
+          : `¿Qué combinación completa los dos fragmentos sin cambiar la evidencia?\n1) «${start}…»\n2) «${other.start}…»`;
+        correct=pair(end,other.end);
+        distractors=[pair(end,otherTails[0]),pair(distractors[0],other.end),pair(distractors[0],otherTails[0])];
+        pages.push(second.page);
+        explanation+=`\n${second.text}`;
+      }
+    }else if(difficulty==='medium'){
+      text=`Identifica cómo continúa la afirmación del documento.\n«${start}…»`;
+    }
+    const options=shuffled([correct,...distractors],random);
+    const answer=options.indexOf(correct);
+    return [{
+      id:`${moduleId}-page-${fact.page}-${index}`,
+      module:moduleId,
+      difficulty,
+      skill:second?'Contraste de evidencias':'Lectura de evidencia',
+      text,
+      answer,options,
+      rationales:options.map((option,i)=>i===answer
+        ? `Coincide con la evidencia citada: ${explanation}`
+        : `«${option}» cambia al menos una de las continuaciones. La evidencia citada respalda «${correct}».`),
+      explanation,
+      sourceText:explanation,sourcePages:[...new Set(pages)]
+    }];
+  });
+}
+
 export function upgradeCustomModule(module) {
   const source = (
     module.studyStatements?.length

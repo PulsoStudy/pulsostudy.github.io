@@ -3,8 +3,10 @@ import {readFile} from 'node:fs/promises';
 import {seedModules,seedQuestions} from './data.js';
 import {advancedOverrides} from './advanced-questions.js';
 import {buildAdaptiveQuestionSet,buildQuestionSet,calculateMastery,describeQuestionMix,scheduleCard,updateStreak} from './quiz-engine.js';
-import {generatePdfQuestions,reconstructPageText,upgradeCustomModule} from './pdf-question-generator.js';
-import {createAccountService,mergeProgress,normalizeDisplayName} from './auth-service.js';
+import {generatePageBackedQuestions,generatePdfQuestions,reconstructPageText,upgradeCustomModule} from './pdf-question-generator.js';
+import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js';
+import {studyCases} from './study-cases.js';
+import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js';
 
 assert.equal(seedModules.length,3);
 assert.equal(seedQuestions.length,180);
@@ -86,6 +88,52 @@ assert.equal(upgradeCustomModule({id:'old',title:'Anterior',questions:generated.
 assert.equal(reconstructPageText([{str:'izquierda',transform:[1,0,0,1,10,100]},{str:'derecha',transform:[1,0,0,1,80,100]},{str:'segunda línea',transform:[1,0,0,1,10,80]}]),'izquierda derecha\nsegunda línea');
 console.log('✓ Flashcards, repetición espaciada y PDFs cortos conservan su comportamiento');
 
+assert.equal(studyCases.length,18);
+assert.equal(new Set(studyCases.map(item=>item.text)).size,18);
+for(const module of seedModules){
+  const pool=examPool(studyCases,module.id);
+  const exam=selectExamQuestions([...studyCases,{...pool[0],id:'copia'}],module.id,40,[pool[0].id],()=>.25);
+  assert.equal(exam.length,6);
+  assert.equal(exam.at(-1).id,pool[0].id);
+  for(const item of exam){
+    const original=pool.find(q=>q.id===item.id);
+    assert.deepEqual(item.sourcePages,original.sourcePages);
+    assert.equal(item.options[item.answer],original.options[original.answer]);
+    assert.ok(item.options.every((option,i)=>item.rationales[i]===original.rationales[original.options.indexOf(option)]));
+  }
+  assert.deepEqual(scoreExam(exam,[exam[0].answer]).map(item=>item.correct),[true,false,false,false,false,false]);
+}
+const original=studyCases.find(item=>studyCases.some(other=>item.id!==other.id&&item.module===other.module&&item.concept===other.concept));
+const alternatives=selectReviewCases(studyCases,studyCases,{[original.id]:3},[original.id]);
+assert.equal(alternatives.length,1);
+assert.equal(alternatives[0].reviewOf,original.id);
+assert.notEqual(alternatives[0].text,original.text);
+assert.equal(alternatives[0].module,original.module);
+const plan=makeStudyPlan({minutes:5,module:original.module,questions:seedQuestions,reviewQuestions:[original],
+  cases:studyCases,due:[original,...seedQuestions.slice(0,6)],mistakes:{[original.id]:2},seen:[original.id]});
+assert.equal(plan.steps[0].kind,'cases');
+assert.ok(plan.estimate<=300);
+const planItems=plan.steps.flatMap(step=>step.items);
+assert.ok(planItems.every(item=>item.module===original.module));
+assert.equal(new Set(planItems.map(item=>item.id)).size,planItems.length);
+const extracts=[
+  'El agua de lluvia se desplaza por la ladera, abre surcos y transporta sedimentos hasta el fondo.',
+  'El suelo arcilloso se expande al humedecerse y disminuye de volumen cuando se seca lentamente.',
+  'Las raíces de las plantas estabilizan el suelo y modifican el flujo superficial durante la tormenta.',
+  'Los depósitos arenosos permiten que el agua se infiltre entre los granos con relativa facilidad.',
+  'La escorrentía cambia con la pendiente y con la proporción de superficie cubierta por vegetación.',
+  'Las muestras se obtienen en ubicaciones separadas y cada una se identifica con su código de campo.',
+  'El equipo registra la temperatura junto con la humedad para comparar resultados de diferentes jornadas.',
+  'Un control de medición permite reconocer cuándo una diferencia procede del instrumento utilizado.'
+];
+const pageBank=generatePageBackedQuestions({moduleId:'page-bank',pageTexts:extracts,random:()=>.25});
+assert.equal(pageBank.length,8);
+assert.deepEqual([...new Set(pageBank.map(q=>q.difficulty))],['easy','medium','hard','exam']);
+assert.ok(pageBank.every(q=>q.rationales.length===4&&new Set(q.options).size===4&&
+  q.sourcePages.every(page=>q.explanation.includes(extracts[page-1]))));
+assert.equal(generatePageBackedQuestions({moduleId:'corto',pageTexts:extracts.slice(0,2)}).length,0);
+console.log('✓ Casos nuevos, plan por tiempo, simulacro sin repetir y evidencia paginada validados');
+
 let streak={current:0,best:0};
 for(const correct of [true,true,true,false,true,true,false])streak=updateStreak(streak.current,streak.best,correct);
 assert.deepEqual(streak,{current:0,best:3});
@@ -103,7 +151,7 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
 assert.match(indexHtml,/data-theme="focus"/);
-assert.match(indexHtml,/app\.js\?v=13/);
+assert.match(indexHtml,/app\.js\?v=17/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);
 assert.match(indexHtml,/id="accountOverlay"/);
 assert.match(appSource,/const authRequired=true/);
@@ -111,7 +159,7 @@ assert.match(appSource,/\.inert=locked/);
 assert.doesNotMatch(appSource,/Continuar como invitado/);
 assert.match(appSource,/priorityIds:Object\.keys\(state\.mistakes\)/);
 assert.match(appSource,/difficultyLabel\(q\.difficulty\)/);
-assert.match(appSource,/generatorVersion:4/);
+assert.match(appSource,/generatorVersion:5/);
 assert.match(appSource,/fingerprint/);
 assert.match(themeCss,/data-theme="focus"/);
 assert.match(themeCss,/--accent:\s*#2dd4bf/);
@@ -149,6 +197,8 @@ assert.match(authSource,/\/auth\/v1\/signup/);
 assert.match(authSource,/user_progress/);
 assert.match(authSource,/consumeUrlSession/);
 assert.match(authSource,/updatePassword/);
+assert.match(authSource,/resendConfirmation/);
+assert.match(authSource,/\/auth\/v1\/health/);
 assert.match(schemaSource,/enable row level security/i);
 assert.match(schemaSource,/auth\.uid\(\) = user_id/);
 assert.match(configSource,/supabaseAnonKey/);
@@ -172,8 +222,105 @@ const service=createAccountService({supabaseUrl:'https://project.example.test',s
 await service.signIn({email:'ANA@EXAMPLE.TEST',password:'correct-password'});
 assert.equal(service.user.id,'user-1');
 await service.saveProgress({attempts:[]});
+assert.equal((await service.checkHealth()).ok,true);
+await service.resendConfirmation('ana@example.test');
 assert.match(requests[0].url,/grant_type=password/);
 assert.match(requests[1].url,/user_progress/);
 assert.equal(JSON.parse(requests[1].options.body).user_id,'user-1');
 assert.equal(requests[1].options.headers.Authorization,'Bearer access');
-console.log('✓ Inicio de sesión y sincronización usan la sesión del usuario correcto');
+assert.match(requests[2].url,/\/auth\/v1\/health/);
+assert.match(requests[3].url,/\/auth\/v1\/resend/);
+assert.equal(JSON.parse(requests[3].options.body).type,'signup');
+assert.equal(describeAuthError({code:'email_not_confirmed'}),'Tu correo todavía no está confirmado. Revisa tu bandeja o solicita un enlace nuevo.');
+assert.equal(describeAuthError({code:'invalid_credentials'}),'El correo o la contraseña no coinciden.');
+assert.match(describeAuthError({code:'over_email_send_rate_limit',status:429}),/límite de solicitudes/);
+const unavailable=createAccountService({supabaseUrl:'https://project.example.test',supabaseAnonKey:'public-key-'.padEnd(60,'x')},storage,async()=>{throw new TypeError('Failed to fetch')});
+assert.equal((await unavailable.checkHealth()).status,'unreachable');
+assert.match(describeAuthError({code:'AUTH_SERVICE_UNREACHABLE'}),/no está disponible/);
+assert.equal(authErrorKind({message:'Email not confirmed'}),'confirmation');
+assert.equal(authErrorKind({code:'email_address_not_authorized'}),'mail');
+assert.equal(authErrorKind({code:'email_exists'}),'existing');
+assert.equal(authErrorKind({code:'otp_expired'}),'link');
+assert.equal(authErrorKind({status:521}),'unavailable');
+assert.doesNotMatch(describeAuthError({message:'<html>Internal server detail</html>'}),/html|Internal/);
+assert.equal(requests[2].options.headers.Authorization,undefined);
+assert.equal(requests[2].options.headers['Content-Type'],undefined);
+assert.equal(requests[2].options.cache,'no-store');
+
+const serviceConfig={supabaseUrl:'https://project.example.test',supabaseAnonKey:'public-key-'.padEnd(60,'x'),siteUrl:'https://pulsostudy.github.io/'};
+const savedSession=memory.get('pulso-auth-session-v1');
+const temporaryFailure=createAccountService(serviceConfig,storage,async()=>new Response('<h1>Service unavailable</h1>',{status:503}));
+await assert.rejects(temporaryFailure.restoreSession(),error=>authErrorKind(error)==='unavailable');
+assert.equal(memory.get('pulso-auth-session-v1'),savedSession);
+await assert.rejects(service.consumeUrlSession('#error=access_denied&error_code=otp_expired'),error=>authErrorKind(error)==='link');
+assert.equal(memory.get('pulso-auth-session-v1'),savedSession);
+
+const validatedUser={id:'user-1',email:'ana@example.test'};
+const recovery=createAccountService(serviceConfig,storage,async(url,options)=>{
+  if(url.includes('/user')&&options.headers.Authorization==='Bearer invalid'){
+    return new Response(JSON.stringify({code:'bad_jwt'}),{status:401});
+  }
+  return new Response(JSON.stringify(validatedUser));
+});
+await assert.rejects(recovery.consumeUrlSession('#access_token=invalid&type=recovery'),error=>authErrorKind(error)==='link');
+assert.equal(memory.get('pulso-auth-session-v1'),savedSession);
+const recovered=await recovery.consumeUrlSession('#access_token=access&type=recovery');
+assert.equal(recovered.type,'recovery');
+assert.equal((await recovery.restoreSession()).recoveryPending,true);
+await recovery.updatePassword('safe-new-password');
+assert.equal(recovery.session.recoveryPending,false);
+console.log('✓ Inicio, sincronización, estado del servicio, reenvío y errores de cuenta están cubiertos');
+
+// Un buzón y un servidor simulados permiten probar el ciclo sin enviar correos reales.
+const inbox=[];
+const progressRows=new Map();
+const trial={id:'student-1',email:'study@example.test',user_metadata:{display_name:'Prueba Pulso'}};
+const respondedIn=(payload,status=200)=>new Response(JSON.stringify(payload),{status});
+const localBox=()=>{
+  const records=new Map();
+  return {getItem:key=>records.get(key)||null,setItem:(key,value)=>records.set(key,value),removeItem:key=>records.delete(key)};
+};
+let confirmed=false;
+const testBackend=async(address,options)=>{
+  const url=new URL(address);
+  const body=options.body?JSON.parse(options.body):null;
+  if(url.pathname==='/auth/v1/signup'||url.pathname==='/auth/v1/resend'){
+    assert.equal(url.searchParams.get('redirect_to'),serviceConfig.siteUrl);
+    assert.equal(body.email,trial.email);
+    inbox.push({type:'signup',address:body.email});
+    return respondedIn(trial);
+  }
+  if(url.pathname==='/auth/v1/token'){
+    if(!confirmed)return respondedIn({code:'email_not_confirmed',msg:'Email not confirmed'},400);
+    return respondedIn({access_token:'trial-token',user:trial});
+  }
+  assert.equal(options.headers.Authorization,'Bearer trial-token');
+  if(url.pathname==='/auth/v1/user'){
+    confirmed=true;
+    return respondedIn(trial);
+  }
+  if(url.pathname==='/auth/v1/logout')return respondedIn({});
+  assert.equal(url.pathname,'/rest/v1/user_progress');
+  if(options.method==='POST'){
+    assert.equal(body.user_id,trial.id);
+    progressRows.set(body.user_id,body.state);
+    return respondedIn([body]);
+  }
+  assert.equal(url.searchParams.get('user_id'),`eq.${trial.id}`);
+  return respondedIn([{state:progressRows.get(trial.id)}]);
+};
+const phone=createAccountService(serviceConfig,localBox(),testBackend);
+const credentials={name:'Prueba Pulso',email:'STUDY@EXAMPLE.TEST',password:'test-only-password'};
+await phone.signUp(credentials);
+assert.equal(phone.user,null);
+await assert.rejects(phone.signIn(credentials),error=>authErrorKind(error)==='confirmation');
+await phone.resendConfirmation(trial.email);
+assert.equal(inbox.length,2);
+assert.deepEqual(await phone.consumeUrlSession('#access_token=trial-token&type=signup'),{user:trial,type:'signup'});
+await phone.saveProgress({seenQuestions:['b1'],attempts:[{id:'trial-quiz',total:1,correct:1}]});
+await phone.signOut();
+assert.equal(phone.session,null);
+const laptop=createAccountService(serviceConfig,localBox(),testBackend);
+await laptop.signIn(credentials);
+assert.deepEqual((await laptop.loadProgress()).seenQuestions,['b1']);
+console.log('✓ Registro, confirmación, acceso y progreso en otro dispositivo verificados con un buzón simulado');

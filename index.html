@@ -15,7 +15,7 @@
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="stylesheet" href="styles.css?v=13">
-  <link rel="stylesheet" href="enhancements.css?v=13">
+  <link rel="stylesheet" href="enhancements.css?v=17">
 </head>
 <body>
   <a class="skip-link" href="#workspace">Saltar al contenido</a>
@@ -29,6 +29,7 @@
       <button data-go="library"><i aria-hidden="true">▦</i><em>Biblioteca</em></button>
       <button data-go="flashcards"><i aria-hidden="true">◇</i><em>Flashcards</em><small id="dueBadge" hidden>0</small></button>
       <button data-go="mistakes"><i aria-hidden="true">↻</i><em>Repaso</em><small id="mistakeBadge" hidden>0</small></button>
+      <button data-go="classes"><i aria-hidden="true">⊞</i><em>Clases</em></button>
       <button data-go="history"><i aria-hidden="true">◷</i><em>Historial</em></button>
     </nav>
     <button class="profile" id="profileButton" type="button" aria-label="Abrir mi cuenta"><span id="sidebarAvatar" aria-hidden="true">CR</span><em><b id="sidebarName">Cuenta requerida</b><small id="sidebarStatus">Inicia sesión para continuar</small></em></button>
@@ -53,6 +54,9 @@
     <section id="result" class="view" aria-labelledby="pageTitle"></section>
     <section id="mistakes" class="view" aria-labelledby="pageTitle"></section>
     <section id="history" class="view" aria-labelledby="pageTitle"></section>
+    <section id="studyPlan" class="view" aria-labelledby="pageTitle"></section>
+    <section id="examSetup" class="view" aria-labelledby="pageTitle"></section>
+    <section id="classes" class="view" aria-labelledby="pageTitle"></section>
   </main>
 
   <div class="theme-panel" id="themePanel" role="dialog" aria-modal="false" aria-labelledby="themeTitle" hidden>
@@ -74,6 +78,15 @@
   <div id="toast" role="status" aria-live="polite" aria-atomic="true"></div>
   <div class="sr-only" id="syncLive" role="status" aria-live="polite" aria-atomic="true"></div>
   <input id="fileInput" type="file" accept="application/pdf,.pdf" multiple hidden>
-  <script type="module" src="app.js?v=13"></script>
+  <dialog class="source-dialog" id="sourceDialog" aria-labelledby="sourceTitle">
+    <h2 id="sourceTitle"></h2>
+    <p id="sourcePages"></p>
+    <blockquote id="sourceEvidence"></blockquote>
+    <label for="sourcePdf">Abre tu copia del PDF para saltar a la página citada.</label>
+    <input id="sourcePdf" type="file" accept="application/pdf,.pdf">
+    <div id="sourceLinks" aria-live="polite"></div>
+    <form method="dialog"><button class="ghost">Cerrar fuente</button></form>
+  </dialog>
+  <script type="module" src="app.js?v=17"></script>
 </body>
 </html>

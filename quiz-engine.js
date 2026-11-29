@@ -78,6 +78,7 @@ function reshuffleOptions(question, random) {
   return {
     ...question,
     options: choices.map(choice => choice.option),
+    ...(question.rationales ? {rationales:choices.map(choice => question.rationales[choice.originalIndex])} : {}),
     answer: choices.findIndex(choice => choice.originalIndex === question.answer)
   };
 }
