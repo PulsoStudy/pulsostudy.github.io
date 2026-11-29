@@ -23,7 +23,7 @@ El acceso requiere una cuenta gratuita. El portal permite registrarse con nombre
 - Flashcards ilimitadas, desbloqueo progresivo y calendario de repetición espaciada.
 - Repaso unificado de errores de quiz y tarjetas vencidas.
 - Dashboard con siguiente mejor acción, dominio por cobertura y precisión, y métricas reales.
-- Tema Enfoque predeterminado: turquesa azul-verde de alto contraste, con variantes Esmeralda, Bosque y Menta, además de fondo oscuro o claro.
+- Tema Bosque predeterminado con acentos menta, variantes Enfoque, Esmeralda y Menta, y fondo oscuro o claro.
 - Carga local de PDFs con detección de duplicados y hasta 60 preguntas por archivo según el texto disponible.
 - Interfaz responsiva, atajos de teclado y soporte para movimiento reducido.
 - Registro e inicio de sesión con nombre visible, correo y contraseña.
@@ -110,7 +110,7 @@ La confirmación por correo permanece activa. El registro público está habilit
 - `auth-service.js`: registro, sesiones, estado del servicio, reenvío, recuperación, perfil y sincronización del progreso.
 - `cloud-config.js`: URL y clave pública del proyecto de autenticación.
 - `supabase-schema.sql`: tabla privada por usuario y políticas RLS.
-- `styles.css` + `enhancements.css`: diseño base y sistema visual configurable con tema Enfoque predeterminado.
+- `styles.css` y `enhancements.css` contienen el diseño base y el tema Bosque configurable.
 - `tests.mjs`: verificaciones automatizadas.
 
 Cada pregunta contiene `id`, `module`, `difficulty`, `text`, cuatro `options`, índice `answer`, `explanation` y, cuando corresponde, `skill`.

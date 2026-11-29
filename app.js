@@ -11,7 +11,8 @@ import {generalKnowledge,generalQuestions} from './general-knowledge.js?v=18';
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
 const storeKey='pulso-study-v5';
-const defaults={attempts:[],mistakes:{},moduleStats:{},cardProgress:{},seenQuestions:[],completedModules:[],streak:0,customModules:[],settings:{theme:'focus',contrast:'dark',themeVersion:2}};
+const themeVersion=3;
+const defaults={attempts:[],mistakes:{},moduleStats:{},cardProgress:{},seenQuestions:[],completedModules:[],streak:0,customModules:[],settings:{theme:'forest',contrast:'dark',themeVersion}};
 const safeArray=value=>Array.isArray(value)?value:[];
 const safeObject=value=>value&&typeof value==='object'&&!Array.isArray(value)?value:{};
 const account=createAccountService(cloudConfig);
@@ -21,8 +22,8 @@ let cloudProgressReady=false,cloudSyncQueue=Promise.resolve(),progressRevision=0
 
 function normalizeState(stored={}){
   const storedSettings=safeObject(stored.settings);
-  const settings={...defaults.settings,...storedSettings,themeVersion:2};
-  if(!storedSettings.themeVersion&&settings.theme==='emerald')settings.theme='focus';
+  const settings={...defaults.settings,...storedSettings,themeVersion};
+  if(Number(storedSettings.themeVersion||0)<themeVersion&&settings.theme==='focus')settings.theme='forest';
   return {
     ...defaults,
     ...safeObject(stored),
@@ -110,7 +111,6 @@ const evidenceBank=()=>questions();
 const reviewEvidence=()=>[...evidenceBank(),...studyCases];
 const shuffle=items=>{const result=[...items];for(let index=result.length-1;index>0;index--){const other=Math.floor(Math.random()*(index+1));[result[index],result[other]]=[result[other],result[index]]}return result};
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
-const safeColor=value=>/^#[0-9a-f]{6}$/i.test(String(value))?value:'#2dd4bf';
 const difficultyLabel=value=>({all:'Adaptativa',easy:'Fácil',medium:'Media',hard:'Difícil',exam:'Examen'}[value]||value);
 const difficultySkill=value=>({easy:'Recuerdo guiado',medium:'Aplicación',hard:'Análisis multiconcepto',exam:'Casos y síntesis'}[value]||'Práctica adaptativa');
 const modeLabel=mode=>({study:'Estudio',challenge:'Reto',exam:'Simulacro',review:'Casos de repaso',class:'Clase'}[mode]||'Estudio');
@@ -126,11 +126,12 @@ function openClasses(){
 }
 
 function applyTheme(){
-  const theme=themeNames[state.settings.theme]?state.settings.theme:'focus';
+  const theme=themeNames[state.settings.theme]?state.settings.theme:defaults.settings.theme;
   const contrast=state.settings.contrast==='light'?'light':'dark';
   document.documentElement.dataset.theme=theme;
   document.documentElement.dataset.contrast=contrast;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',contrast==='light'?'#f4fbfa':'#081820');
+  const themeColor=getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content',themeColor);
   $$('[data-theme-choice]').forEach(button=>{const selected=button.dataset.themeChoice===theme;button.classList.toggle('selected',selected);button.setAttribute('aria-pressed',String(selected))});
   $('#contrastToggle')?.setAttribute('aria-pressed',String(contrast==='light'));
 }
@@ -239,7 +240,13 @@ function renderAuthForm(mode='login',{email='',notice=null}={}){
       ${register?'<small class="password-hint" id="passwordHint">Usa al menos 8 caracteres.</small>':''}
     </div>`:'';
   $('#accountDialog').innerHTML=`
+    ${hasPassword?'<div class="auth-visual" aria-hidden="true"></div>':''}
+    <div class="auth-entry">
     <div class="account-brand"><span aria-hidden="true">PS</span><b>Pulso Study</b></div>
+    ${hasPassword?`<div class="auth-switch" role="group" aria-label="Tipo de acceso">
+      <button type="button" data-auth-mode="login" aria-pressed="${!register}">Entrar</button>
+      <button type="button" data-auth-mode="register" aria-pressed="${register}">Crear una cuenta</button>
+    </div>`:''}
     <h2 id="accountTitle" tabindex="-1">${content.title}</h2>
     <p class="account-lead">${content.description}</p>
     <div id="authServiceStatus" role="status" aria-live="polite"></div>
@@ -251,11 +258,14 @@ function renderAuthForm(mode='login',{email='',notice=null}={}){
       <div class="form-message" id="authMessage" role="alert" hidden></div>
       <button class="secondary wide" type="submit">${content.action}</button>
     </form>
-    <div class="account-links">${mode==='login'
-      ? '<button type="button" data-auth-mode="register">Crear una cuenta</button><button type="button" data-auth-mode="reset">Olvidé mi contraseña</button><button type="button" data-auth-mode="resend">Reenviar confirmación</button>'
-      : '<button type="button" data-auth-mode="login">Volver a iniciar sesión</button>'}</div>`;
+    ${hasPassword?`<details class="auth-help">
+      <summary>Ayuda para entrar</summary>
+      <div class="account-links"><button type="button" data-auth-mode="reset">Olvidé mi contraseña</button><button type="button" data-auth-mode="resend">Reenviar confirmación</button></div>
+    </details>`:'<div class="account-links"><button type="button" data-auth-mode="login">Volver a iniciar sesión</button></div>'}
+    </div>`;
   const form=$('#authForm');
   $$('[data-auth-mode]').forEach(button=>button.onclick=()=>{
+    if(button.dataset.authMode===mode)return;
     renderAuthForm(button.dataset.authMode,{email:form.elements.email.value.trim()});
   });
   const toggle=$('[data-toggle-password]');
@@ -404,11 +414,28 @@ async function signOutAccount(){
 }
 
 function moduleCard(module,mode='quiz'){
-  const total=(mode==='cards'?studyItems():questions()).filter(q=>q.module===module.id).length,progress=moduleProgress(module.id),unlocked=unlockedCards().filter(q=>q.module===module.id).length,color=safeColor(module.color),custom=state.customModules.some(item=>item.id===module.id);
-  let actions='';
-  if(mode==='quiz'&&module===generalKnowledge)actions=`<div class="module-actions"><a class="text-btn module-pdf" href="${generalKnowledge.materialUrl}" target="_blank" rel="noopener">Leer PDF <span aria-hidden="true">↗</span></a></div>`;
-  if(custom&&mode==='quiz')actions=`<div class="module-actions"><button class="delete-module" data-delete-module="${module.id}">Eliminar PDF</button></div>`;
-  return `<article class="module ${actions?'has-actions':''}"><div class="icon" style="background:${color}22">${module.icon}</div><h3>${esc(module.title)}</h3><p>${mode==='cards'?`${unlocked} de ${total} flashcards desbloqueadas`:esc(module.short)}</p><div class="meta"><span>${total} preguntas</span><span>${progress}% dominio</span></div><div class="progress"><i style="width:${mode==='cards'?(total?unlocked/total*100:0):progress}%;background:${color}"></i></div><div class="module-source"><span aria-hidden="true">⌁</span><span>${esc(module.source||'Material de estudio')}</span></div><button class="open" data-${mode==='cards'?'deck':'module'}="${module.id}" aria-label="${mode==='cards'?'Estudiar':'Abrir'} ${esc(module.title)}"></button>${actions}</article>`;
+  const isDeck=mode==='cards';
+  const total=(isDeck?studyItems():questions()).filter(q=>q.module===module.id).length;
+  const mastery=moduleProgress(module.id);
+  const unlocked=isDeck?unlockedCards().filter(q=>q.module===module.id).length:0;
+  const progress=isDeck?(total?Math.round(unlocked/total*100):0):mastery;
+  const bundled=module===generalKnowledge&&!isDeck;
+  const title=esc(module.title);
+  return `<article class="module module-card ${bundled?'featured-module':''}">
+    ${bundled?`<div class="module-preview"><img src="./cultura-general-portada.webp" width="376" height="531" alt=""></div>`:''}
+    <div class="module-content">
+      ${bundled?'':'<span class="app-icon module-symbol" aria-hidden="true">▤</span>'}
+      <h3>${title}</h3>
+      <p>${isDeck?`${unlocked} de ${total} flashcards desbloqueadas`:esc(module.short)}</p>
+      <div class="meta"><span>${total} ${isDeck?'tarjetas':'preguntas'}</span><span>${mastery}% de dominio</span></div>
+      <div class="progress" role="progressbar" aria-label="${isDeck?'Tarjetas desbloqueadas':'Dominio'}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${progress}%"></i></div>
+      <div class="module-actions">
+        <button class="secondary module-practice" type="button" data-${isDeck?'deck':'module'}="${esc(module.id)}" aria-label="${isDeck?'Estudiar':'Practicar'} ${title}">${isDeck?'Estudiar':'Practicar'}</button>
+        ${bundled?`<a class="ghost module-pdf" href="${generalKnowledge.materialUrl}" target="_blank" rel="noopener">Leer PDF <span aria-hidden="true">↗</span></a>`:''}
+        ${!isDeck&&!bundled?`<button class="delete-module" type="button" data-delete-module="${esc(module.id)}">Eliminar PDF</button>`:''}
+      </div>
+    </div>
+  </article>`;
 }
 function bindModuleCards(){
   $$('[data-module]').forEach(button=>button.onclick=()=>openSetup(button.dataset.module));
@@ -417,30 +444,46 @@ function bindModuleCards(){
 }
 
 function renderDashboard(){
-  const summary=stats(),recent=state.attempts[0],due=dueCards().length,queue=reviewQueue();
-  const allModules=modules(),unseen=questions().filter(q=>!state.seenQuestions.includes(q.id)).length;
-  const mastered=allModules.filter(module=>moduleProgress(module.id)>=80).length;
+  const summary=stats(),recent=state.attempts[0],due=dueCards().length;
+  const allModules=modules();
+  const nextModule=allModules.find(module=>module.id===recent?.module)||generalKnowledge;
+  const nextTip=due?`Tienes ${due} ${due===1?'tarjeta pendiente':'tarjetas pendientes'}. Inclúyelas en tu próxima sesión.`
+    : `Sigue con ${nextModule.title} o arma un plan con el tiempo que tengas hoy.`;
+  const reviewCount=reviewQueue().length;
   $('#dashboard').innerHTML=`
-    <div class="hero"><div class="copy">
-      <h2>¿Qué te conviene estudiar hoy?</h2>
-      <p>Elige cuánto tiempo tienes. Pulso combina casos de repaso, tarjetas pendientes y material nuevo.</p>
-      <button class="primary" data-study-now>Estudiar ahora →</button>
-    </div><div class="hero-art" aria-hidden="true">🌿</div></div>
-    <div class="stats">
-      <div class="stat"><span class="label">Dominio continuo</span><strong>${learningScore()}%</strong><small>${mastered}/${allModules.length} temas con dominio ≥80%</small></div>
-      <div class="stat"><span class="label">Precisión</span><strong>${summary.accuracy}%</strong><small>${summary.total} respuestas</small></div>
-      <div class="stat"><span class="label">Flashcards</span><strong>${unlockedCards().length}</strong><small>${due} pendientes hoy</small></div>
-      <div class="stat"><span class="label">Sesiones</span><strong>${summary.attempts}</strong><small>${recent?'Última: '+recent.score+' pts':'Sin intentos aún'}</small></div>
+    <div class="home-hero">
+      <div class="home-hero-content">
+        <h2>Tu próxima sesión</h2>
+        <p>${esc(nextTip)}</p>
+        <div class="home-hero-actions">
+          <button type="button" class="secondary" data-study-now>Estudiar ahora <span aria-hidden="true">→</span></button>
+          <button type="button" class="home-hero-link" id="homeNext">${due?'Ver tarjetas pendientes':'Practicar '+esc(nextModule.title)}</button>
+        </div>
+      </div>
     </div>
-    <div class="study-shortcuts">
-      <button class="study-shortcut" id="directReview"><b>Repasar errores</b><small>${queue.length} conceptos pendientes</small></button>
-      <button class="study-shortcut" id="directExam"><b>Simulacro de examen</b><small>Resultados y fuentes al terminar</small></button>
-      <button class="study-shortcut" id="directClasses"><b>Clases con código</b><small>Únete a un reto con tu grupo</small></button>
+    <div class="study-shortcuts" aria-label="Herramientas de estudio">
+      <button class="study-shortcut" id="directReview" type="button"><span class="app-icon" aria-hidden="true">↻</span><span><b>Repaso</b><small>${reviewCount?`${reviewCount} ${reviewCount===1?'concepto pendiente':'conceptos pendientes'}`:'Al día'}</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
+      <button class="study-shortcut" id="directExam" type="button"><span class="app-icon" aria-hidden="true">◷</span><span><b>Simulacro</b><small>Resultados al entregar</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
+      <button class="study-shortcut" id="directClasses" type="button"><span class="app-icon" aria-hidden="true">⊞</span><span><b>Clases</b><small>Entra con un código</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
     </div>
-    <div class="section-head"><div><h2>Tus módulos</h2><p>${unseen} preguntas por descubrir</p></div><button class="text-btn" data-all>Ver biblioteca →</button></div>
-    <div class="modules">${allModules.slice(0,3).map(module=>moduleCard(module)).join('')}</div>`;
+    <div class="home-overview">
+      <div>
+        <div class="section-head"><div><h2>Tu material</h2></div><button type="button" class="text-btn" data-all>Ver biblioteca <span aria-hidden="true">→</span></button></div>
+        ${moduleCard(generalKnowledge)}
+      </div>
+      <div>
+        <div class="section-head"><div><h2>Tu progreso</h2></div></div>
+        <dl class="progress-overview">
+          <div><dt>Dominio continuo</dt><dd>${learningScore()}%</dd></div>
+          <div><dt>Precisión</dt><dd>${summary.accuracy}%</dd></div>
+          <div><dt>Tarjetas desbloqueadas</dt><dd>${unlockedCards().length}</dd></div>
+          <div><dt>Sesiones completadas</dt><dd>${summary.attempts}</dd></div>
+        </dl>
+      </div>
+    </div>`;
   bindModuleCards();
   $('[data-study-now]').onclick=openStudyPlanner;
+  $('#homeNext').onclick=due?renderFlashcards:()=>openSetup(nextModule.id);
   $('#directReview').onclick=renderMistakes;
   $('#directExam').onclick=()=>openExamSetup();
   $('#directClasses').onclick=openClasses;
@@ -526,12 +569,15 @@ function advancePlan(detail){
   $('#planReview').onclick=renderMistakes;
 }
 function renderLibrary(){
-  show('library','Biblioteca','Todo tu material');
+  show('library','Biblioteca','Tu material de estudio');
   const personal=state.customModules;
-  $('#library').innerHTML=`<div class="section-head"><div><h2>Material inicial</h2></div></div>
-    <div class="modules">${moduleCard(generalKnowledge)}</div>
-    <div class="section-head"><div><h2>Mis PDFs</h2><p>${personal.length?personal.length+' '+(personal.length===1?'archivo personal':'archivos personales'):'Agrega tus propios materiales de estudio.'}</p></div></div>
-    <div class="modules">${personal.map(module=>moduleCard(module)).join('')}<button class="upload-card" data-upload><div><span style="font-size:35px" aria-hidden="true">＋</span><b>Añadir PDF</b><span>Hasta 60 preguntas, según el contenido útil del archivo</span></div></button></div>`;
+  $('#library').innerHTML=`<div class="library-layout">
+    <div class="section-head"><div><h2>Material inicial</h2></div></div>
+    ${moduleCard(generalKnowledge)}
+    <div class="section-head library-personal"><div><h2>Mis PDFs</h2></div><button type="button" class="ghost compact-upload" data-upload><span aria-hidden="true">＋</span> Añadir PDF</button></div>
+    ${personal.length?`<div class="modules">${personal.map(module=>moduleCard(module)).join('')}</div>`
+      :'<p class="library-empty">Tus archivos aparecerán aquí cuando añadas un PDF.</p>'}
+  </div>`;
   bindModuleCards();
 }
 
@@ -700,34 +746,37 @@ function renderQuestion(){
   const module=moduleById(q.module);
   const level=difficultyLabel(q.difficulty);
   const exam=session.mode==='exam';
+  const challenge=session.mode==='challenge';
+  const longOptions=q.options.some(option=>option.length>78);
   session.answered=false;
   const quizLength=session.questions.length;
   const last=session.index===quizLength-1;
   $('#quiz').innerHTML=`
-    <div class="quiz-shell">
+    <div class="quiz-shell" data-quiz-mode="${session.mode}">
       <div class="quiz-top">
         <button class="ghost" id="quit" aria-label="Salir del cuestionario">×</button>
-        <div class="quiz-progress" role="progressbar" aria-label="Progreso de la sesión" aria-valuemin="1" aria-valuemax="${quizLength}" aria-valuenow="${session.index+1}">
-          <i style="width:${(session.index+1)/quizLength*100}%"></i>
+        <div class="question-progress">
+          <span>Pregunta <b>${session.index+1}</b> de ${quizLength}</span>
+          <div class="quiz-progress" role="progressbar" aria-label="Progreso de la sesión" aria-valuemin="1" aria-valuemax="${quizLength}" aria-valuenow="${session.index+1}">
+            <i style="width:${(session.index+1)/quizLength*100}%"></i>
+          </div>
         </div>
-        <span>${session.index+1} / ${quizLength}</span>
-      </div>
-      <div class="score-row">
-        ${exam
-          ? `${session.deadline?'<span class="score-chip" id="examClock" aria-label="Tiempo restante"></span>':''}<button class="ghost" id="submitExam" type="button">Entregar examen</button>`
-          : `<span class="score-chip">⭐ <b id="score">${session.score}</b> puntos</span><span class="score-chip">🔥 <b id="streak">${session.streak}</b> racha</span>`}
-        <span class="score-chip difficulty-chip">${level}</span>
-        <span class="score-chip skill-chip">${esc(q.skill||difficultySkill(q.difficulty))}</span>
+        ${exam?`<div class="quiz-tools">
+          ${session.deadline?'<div class="exam-time"><span>Tiempo restante</span><b id="examClock" role="timer"></b></div>':''}
+          <button class="ghost" id="submitExam" type="button">Entregar examen</button></div>`:''}
+        ${!exam?`<div class="quiz-tools quiz-tally ${challenge?'':'study-tally'}" aria-label="Puntaje de la sesión">
+          <span class="streak-current"><span aria-hidden="true">↗</span> <b id="streak">${session.streak}</b> racha</span>
+          <span><b id="score">${session.score}</b> pts</span></div>`:''}
       </div>
       <div class="question-card">
-        <div class="question-context"><span class="topic">${esc(module?.title||'Módulo personal')} · ${level}</span></div>
+        <div class="question-context"><span class="topic">${esc(module?.title||'Módulo personal')}</span><span class="question-level">${level}</span></div>
         <h2 id="questionText" tabindex="-1">${esc(q.text)}</h2>
-        <div class="answers" role="group" aria-labelledby="questionText">
+        <div class="answers${longOptions?' answers-long':''}" role="group" aria-labelledby="questionText">
           ${q.options.map((option,index)=>`<button type="button" class="answer" data-answer="${index}" ${exam?'aria-pressed="false"':''}
             aria-label="Opción ${String.fromCharCode(65+index)}: ${esc(option)}"><b>${String.fromCharCode(65+index)}</b><span>${esc(option)}</span></button>`).join('')}
         </div>
-        <p class="keyboard-hint">Teclas A–D o 1–4 para responder · Enter para continuar</p>
-        ${exam?'':`<div class="explain" id="explain" role="status" aria-live="polite"><div class="answer-feedback"><span aria-hidden="true">💡</span><div>
+        <p class="keyboard-hint">A–D o 1–4 para responder · Enter para continuar</p>
+        ${exam?'':`<div class="explain" id="explain" role="status" aria-live="polite"><div class="answer-feedback"><span class="app-icon" id="feedbackIcon" aria-hidden="true">✓</span><div>
           <strong id="feedbackTitle">Explicación</strong><div id="correctAnswer"></div>
           <p>${esc(q.explanation)}</p>${sourceButton(q)}
         </div></div></div>`}
@@ -829,9 +878,10 @@ function answerQuestion(selected){
   });
   $('#score').textContent=session.score;
   $('#streak').textContent=session.streak;
-  $('#feedbackTitle').textContent=correct?'Correcto · razonamiento':'Ajusta el razonamiento';
+  $('#feedbackIcon').textContent=correct?'✓':'↻';
+  $('#feedbackTitle').textContent=correct?'Respuesta correcta':'Revisa la respuesta';
   $('#correctAnswer').innerHTML=correct?'':'<b>Respuesta correcta:</b> '+esc(q.options[q.answer]);
-  $('#explain').classList.add('show');
+  $('#explain').classList.add('show',correct?'feedback-correct':'feedback-incorrect');
   $('#next').hidden=false;
   $('#next').focus();
 }
@@ -1032,7 +1082,7 @@ $('#themeToggle').onclick=()=>$('#themePanel').hidden?openThemePanel():closeThem
 $('#closeTheme').onclick=()=>{closeThemePanel();$('#themeToggle').focus()};
 $('#accountTrigger').onclick=()=>openAccount();
 $('#profileButton').onclick=()=>openAccount();
-$$('[data-theme-choice]').forEach(button=>button.onclick=()=>{state.settings.theme=button.dataset.themeChoice;state.settings.themeVersion=2;applyTheme();save();toast(`Tema ${themeNames[state.settings.theme]} activado.`)});
+$$('[data-theme-choice]').forEach(button=>button.onclick=()=>{state.settings.theme=button.dataset.themeChoice;state.settings.themeVersion=themeVersion;applyTheme();save();toast(`Tema ${themeNames[state.settings.theme]} activado.`)});
 $('#contrastToggle').onclick=()=>{state.settings.contrast=state.settings.contrast==='light'?'dark':'light';applyTheme();save()};
 
 document.addEventListener('click',event=>{if(!$('#themePanel').hidden&&!$('#themePanel').contains(event.target)&&!$('#themeToggle').contains(event.target))closeThemePanel()});

@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="es" data-theme="focus">
+<html lang="es" data-theme="forest">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <meta name="theme-color" content="#081820">
+  <meta name="theme-color" content="#0b1c15">
   <meta name="description" content="Pulso Study: cuestionarios, flashcards y repaso inteligente para estudiar tus materiales.">
   <meta name="application-name" content="Pulso Study">
   <meta property="og:site_name" content="Pulso Study">
@@ -13,9 +13,9 @@
   <meta name="color-scheme" content="dark light">
   <title>Pulso Study</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
-  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="manifest" href="manifest.webmanifest?v=19">
   <link rel="stylesheet" href="styles.css?v=13">
-  <link rel="stylesheet" href="enhancements.css?v=18">
+  <link rel="stylesheet" href="enhancements.css?v=19">
 </head>
 <body>
   <a class="skip-link" href="#workspace">Saltar al contenido</a>
@@ -25,12 +25,12 @@
   <aside>
     <button class="brand" data-go="dashboard" aria-label="Ir al inicio"><span>PS</span><b>Pulso</b></button>
     <nav aria-label="Navegación principal">
-      <button data-go="dashboard" class="active" aria-current="page"><i aria-hidden="true">⌂</i><em>Inicio</em></button>
-      <button data-go="library"><i aria-hidden="true">▦</i><em>Biblioteca</em></button>
-      <button data-go="flashcards"><i aria-hidden="true">◇</i><em>Flashcards</em><small id="dueBadge" hidden>0</small></button>
-      <button data-go="mistakes"><i aria-hidden="true">↻</i><em>Repaso</em><small id="mistakeBadge" hidden>0</small></button>
-      <button data-go="classes"><i aria-hidden="true">⊞</i><em>Clases</em></button>
-      <button data-go="history"><i aria-hidden="true">◷</i><em>Historial</em></button>
+      <button data-go="dashboard" class="active" aria-current="page"><i class="app-icon" aria-hidden="true">⌂</i><em>Inicio</em></button>
+      <button data-go="library"><i class="app-icon" aria-hidden="true">▤</i><em>Biblioteca</em></button>
+      <button data-go="flashcards"><i class="app-icon" aria-hidden="true">◇</i><em>Flashcards</em><small id="dueBadge" hidden>0</small></button>
+      <button data-go="mistakes"><i class="app-icon" aria-hidden="true">↻</i><em>Repaso</em><small id="mistakeBadge" hidden>0</small></button>
+      <button data-go="classes"><i class="app-icon" aria-hidden="true">⊞</i><em>Clases</em></button>
+      <button data-go="history"><i class="app-icon" aria-hidden="true">◷</i><em>Historial</em></button>
     </nav>
     <button class="profile" id="profileButton" type="button" aria-label="Abrir mi cuenta"><span id="sidebarAvatar" aria-hidden="true">CR</span><em><b id="sidebarName">Cuenta requerida</b><small id="sidebarStatus">Inicia sesión para continuar</small></em></button>
   </aside>
@@ -40,7 +40,7 @@
       <button class="mobile-brand" data-go="dashboard" aria-label="Ir al inicio">PS</button>
       <div><p id="eyebrow">Tu espacio de estudio</p><h1 id="pageTitle">Bienvenido a Pulso</h1></div>
       <div class="header-actions">
-        <div class="streak" title="Mejor racha histórica">🔥 <b id="headerStreak">0</b><span>mejor racha</span></div>
+        <div class="streak" title="Mejor racha histórica"><i class="app-icon" aria-hidden="true">↗</i><b id="headerStreak">0</b><span>mejor racha</span></div>
         <button class="account-trigger" id="accountTrigger" type="button" aria-label="Crear una cuenta o iniciar sesión" aria-haspopup="dialog" aria-expanded="false" aria-controls="accountDialog"><span class="account-avatar" id="headerAvatar" aria-hidden="true">I</span><span id="accountTriggerLabel">Entrar</span></button>
         <button class="theme-trigger" id="themeToggle" type="button" aria-label="Apariencia" aria-haspopup="dialog" aria-expanded="false" aria-controls="themePanel"><span aria-hidden="true">◐</span><span class="theme-label">Apariencia</span></button>
       </div>
@@ -61,11 +61,11 @@
 
   <div class="theme-panel" id="themePanel" role="dialog" aria-modal="false" aria-labelledby="themeTitle" hidden>
     <div class="theme-panel-head"><div><small>PERSONALIZA PULSO</small><h2 id="themeTitle">Apariencia</h2></div><button class="icon-button" id="closeTheme" aria-label="Cerrar apariencia">×</button></div>
-    <p>Enfoque combina azul y verde para una lectura serena y clara. Puedes cambiarlo cuando quieras.</p>
+    <p>Elige el color y el fondo de tu espacio de estudio.</p>
     <div class="theme-options" role="group" aria-label="Color principal">
-      <button data-theme-choice="focus"><span style="--swatch:#2dd4bf"></span><b>Enfoque</b><small>Recomendado</small></button>
+      <button data-theme-choice="forest"><span style="--swatch:#6edbb0"></span><b>Bosque</b><small>Predeterminado</small></button>
+      <button data-theme-choice="focus"><span style="--swatch:#2dd4bf"></span><b>Enfoque</b><small>Azul y verde</small></button>
       <button data-theme-choice="emerald"><span style="--swatch:#18c37e"></span><b>Esmeralda</b><small>Vibrante</small></button>
-      <button data-theme-choice="forest"><span style="--swatch:#39b86f"></span><b>Bosque</b><small>Sereno</small></button>
       <button data-theme-choice="mint"><span style="--swatch:#21c7a8"></span><b>Menta</b><small>Fresco</small></button>
     </div>
     <button class="contrast-toggle" id="contrastToggle" type="button"><span>☀</span><span><b>Fondo claro</b><small>Alterna entre fondo oscuro y claro</small></span><span class="switch" aria-hidden="true"></span></button>
@@ -87,6 +87,6 @@
     <div id="sourceLinks" aria-live="polite"></div>
     <form method="dialog"><button class="ghost">Cerrar fuente</button></form>
   </dialog>
-  <script type="module" src="app.js?v=18"></script>
+  <script type="module" src="app.js?v=19"></script>
 </body>
 </html>

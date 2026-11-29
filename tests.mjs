@@ -164,8 +164,8 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./app.js',import.meta.url),'utf8'),
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
-assert.match(indexHtml,/data-theme="focus"/);
-assert.match(indexHtml,/app\.js\?v=18/);
+assert.match(indexHtml,/data-theme="forest"/);
+assert.match(indexHtml,/app\.js\?v=19/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);
 assert.match(indexHtml,/id="accountOverlay"/);
 assert.match(appSource,/const authRequired=true/);
@@ -190,7 +190,11 @@ const contrastRatio=(first,second)=>{
 assert.ok(contrastRatio('#f2fbff','#081820')>=7);
 assert.ok(contrastRatio('#9fb8c2','#081820')>=4.5);
 assert.ok(contrastRatio('#2dd4bf','#062f2e')>=4.5);
-console.log('✓ Tema Enfoque configurable, contraste AA/AAA, migración local y deduplicación de PDFs presentes');
+assert.ok(contrastRatio('#f1f5ee','#142820')>=7);
+assert.ok(contrastRatio('#acbfb4','#142820')>=4.5);
+assert.ok(contrastRatio('#6edbb0','#0b251a')>=4.5);
+assert.ok(contrastRatio('#1b704f','#f2f7f0')>=4.5);
+console.log('✓ Tema Bosque configurable, contraste AA/AAA, migración local y deduplicación de PDFs presentes');
 
 const merged=mergeProgress(
   {attempts:[{id:1,date:'2026-01-01',total:10}],seenQuestions:['a'],completedModules:[],mistakes:{a:1},customModules:[],settings:{theme:'mint'}},
