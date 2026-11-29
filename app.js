@@ -829,8 +829,8 @@ function renderQuestion(){
   const last=session.index===quizLength-1;
   $('#quiz').innerHTML=`
     <div class="quiz-shell" data-quiz-mode="${session.mode}">
-      <div class="quiz-top">
-        <button class="ghost" id="quit" aria-label="Salir del cuestionario">×</button>
+      <div class="quiz-top quiz-toolbar">
+        <button type="button" class="ghost" id="quit" aria-label="Salir del cuestionario">×</button>
         <div class="question-progress">
           <span>Pregunta <b>${session.index+1}</b> de ${quizLength}</span>
           <div class="quiz-progress" role="progressbar" aria-label="Progreso de la sesión" aria-valuemin="1" aria-valuemax="${quizLength}" aria-valuenow="${session.index+1}">
@@ -839,9 +839,9 @@ function renderQuestion(){
         </div>
         ${exam?`<div class="quiz-tools">
           ${session.deadline?'<div class="exam-time"><span>Tiempo restante</span><b id="examClock" role="timer"></b></div>':''}
-          <button class="ghost" id="submitExam" type="button">Entregar examen</button></div>`:''}
+          <button class="ghost" id="submitExam" type="button">${lineIcon('check')} Entregar examen</button></div>`:''}
         ${!exam?`<div class="quiz-tools quiz-tally ${challenge?'':'study-tally'}" aria-label="Puntaje de la sesión">
-          <span class="streak-current"><span aria-hidden="true">↗</span> <b id="streak">${session.streak}</b> racha</span>
+          <span class="streak-current">${lineIcon('trend')} <b id="streak">${session.streak}</b> racha</span>
           <span><b id="score">${session.score}</b> pts</span></div>`:''}
       </div>
       <div class="question-card">
@@ -849,14 +849,20 @@ function renderQuestion(){
         <h2 id="questionText" tabindex="-1">${esc(q.text)}</h2>
         <div class="answers${longOptions?' answers-long':''}" role="group" aria-labelledby="questionText">
           ${q.options.map((option,index)=>`<button type="button" class="answer" data-answer="${index}" ${exam?'aria-pressed="false"':''}
-            aria-label="Opción ${String.fromCharCode(65+index)}: ${esc(option)}"><b>${String.fromCharCode(65+index)}</b><span>${esc(option)}</span></button>`).join('')}
+            aria-labelledby="option-${index}-letter option-${index}-text">
+            <b id="option-${index}-letter">${String.fromCharCode(65+index)}</b>
+            <span class="answer-copy" id="option-${index}-text">${esc(option)}</span>
+            <span class="answer-mark" id="option-${index}-mark" hidden></span>
+          </button>`).join('')}
         </div>
         <p class="keyboard-hint">A–D o 1–4 para responder · Enter para continuar</p>
         ${exam?'':`<div class="explain" id="explain" role="status" aria-live="polite"><div class="answer-feedback"><span class="app-icon" id="feedbackIcon" aria-hidden="true">✓</span><div>
           <strong id="feedbackTitle">Explicación</strong><div id="correctAnswer"></div>
           <p>${esc(q.explanation)}</p>${sourceButton(q)}
         </div></div></div>`}
-        <div class="next-row"><button class="secondary" id="next" hidden>${last?(exam?'Entregar y ver resultados':'Ver resultados'):'Siguiente →'}</button></div>
+      </div>
+      <div class="quiz-dock" id="quizDock" hidden>
+        <button class="secondary" type="button" id="next">${last?(exam?'Entregar y ver resultados':'Ver resultados'):'Siguiente pregunta'} ${lineIcon('arrow')}</button>
       </div>
     </div>`;
   $$('[data-answer]').forEach(button=>button.onclick=()=>answerQuestion(Number(button.dataset.answer)));
@@ -870,7 +876,26 @@ function renderQuestion(){
     };
     paintExamTime();
   }
+  window.scrollTo({top:0,behavior:'instant'});
   $('#questionText')?.focus({preventScroll:true});
+}
+
+function showQuizAction(feedback=null){
+  const dock=$('#quizDock');
+  dock.hidden=false;
+  if(feedback)$('#next').focus({preventScroll:true});
+  if(feedback&&matchMedia('(max-width: 620px)').matches&&
+      feedback.getBoundingClientRect().top+70>dock.getBoundingClientRect().top){
+    feedback.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
+  }
+}
+
+function paintAnswerMark(button,index,label){
+  const mark=button.querySelector('.answer-mark');
+  mark.textContent=label;
+  mark.hidden=!label;
+  if(label)button.setAttribute('aria-describedby',`option-${index}-mark`);
+  else button.removeAttribute('aria-describedby');
 }
 
 function recordOutcome(q,correct){
@@ -939,8 +964,9 @@ function answerQuestion(selected){
     $$('[data-answer]').forEach((button,index)=>{
       button.classList.toggle('exam-selected',index===selected);
       button.setAttribute('aria-pressed',String(index===selected));
+      paintAnswerMark(button,index,index===selected?'Marcada':'');
     });
-    $('#next').hidden=false;
+    showQuizAction();
     return;
   }
   const correct=selected===q.answer;
@@ -952,15 +978,16 @@ function answerQuestion(selected){
     button.disabled=true;
     if(index===q.answer)button.classList.add('correct');
     if(index===selected&&!correct)button.classList.add('wrong');
+    paintAnswerMark(button,index,index===q.answer?'Correcta':index===selected?'Tu respuesta':'');
   });
   $('#score').textContent=session.score;
   $('#streak').textContent=session.streak;
   $('#feedbackIcon').textContent=correct?'✓':'↻';
   $('#feedbackTitle').textContent=correct?'Respuesta correcta':'Revisa la respuesta';
   $('#correctAnswer').innerHTML=correct?'':'<b>Respuesta correcta:</b> '+esc(q.options[q.answer]);
-  $('#explain').classList.add('show',correct?'feedback-correct':'feedback-incorrect');
-  $('#next').hidden=false;
-  $('#next').focus();
+  const feedback=$('#explain');
+  feedback.classList.add('show',correct?'feedback-correct':'feedback-incorrect');
+  showQuizAction(feedback);
 }
 function nextQuestion(){
   if(!session.answered||session.finished)return;
@@ -1305,7 +1332,7 @@ document.addEventListener('keydown',event=>{
   const keys={a:0,'1':0,b:1,'2':1,c:2,'3':2,d:3,'4':3};
   if($('#quiz').classList.contains('active')){
     if((!session.answered||session.mode==='exam')&&keys[event.key.toLowerCase()]!==undefined){event.preventDefault();$(`[data-answer="${keys[event.key.toLowerCase()]}"]`)?.click()}
-    else if(session.answered&&event.key==='Enter'){event.preventDefault();$('#next')?.click()}
+    else if(session.answered&&event.key==='Enter'&&!event.target.closest?.('button,a,summary')){event.preventDefault();$('#next')?.click()}
     return;
   }
   if($('#flashcards').classList.contains('active')&&$('.card-session')){
