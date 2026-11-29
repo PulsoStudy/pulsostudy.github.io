@@ -1,4 +1,4 @@
-import {buildQuestionSet} from './quiz-engine.js?v=17';
+import {buildAdaptiveQuestionSet,buildQuestionSet} from './quiz-engine.js?v=17';
 import {identifyConcept} from './study-cases.js?v=17';
 
 const studyLengths = new Set([5,10,20]);
@@ -42,8 +42,9 @@ export function examPool(cases, module = 'all') {
 export function selectExamQuestions(cases,module,count,seen = [],random = Math.random) {
   const viewed = new Set(seen);
   const eligible = examPool(cases,module);
-  const fresh = buildQuestionSet(eligible.filter(q => !viewed.has(q.id)),count,random);
-  const practiced = buildQuestionSet(eligible.filter(q => viewed.has(q.id)),count-fresh.length,random);
+  const exam = {difficulty:'exam'};
+  const fresh = buildAdaptiveQuestionSet(eligible.filter(q => !viewed.has(q.id)),count,exam,random);
+  const practiced = buildAdaptiveQuestionSet(eligible.filter(q => viewed.has(q.id)),count-fresh.length,exam,random);
   return [...fresh,...practiced].slice(0,Math.min(40,count));
 }
 

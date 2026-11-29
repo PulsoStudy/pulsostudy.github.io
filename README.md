@@ -10,8 +10,8 @@ El acceso requiere una cuenta gratuita. El portal permite registrarse con nombre
 
 ## Funciones principales
 
-- 180 preguntas de práctica respaldadas por los tres PDFs, con 60 por módulo y 18 casos adicionales con evidencia por página.
-- 120 preguntas de nivel Difícil o Examen con análisis, secuencias, relaciones causales y casos.
+- «Cultura general» es el único material inicial de la biblioteca. Tiene un PDF de ocho capítulos y 48 preguntas con referencias por página.
+- El progreso y el repaso de los tres temas anteriores siguen disponibles para quienes ya los practicaron. Las clases conservan esos temas para sus retos.
 - Sesiones exactas de 1 a 40 preguntas únicas, con aislamiento estricto del tema.
 - Selección adaptativa que prioriza errores y material no visto.
 - Opciones reorganizadas en cada intento sin cambiar la respuesta correcta.
@@ -51,7 +51,7 @@ npm test
 
 Las pruebas validan unicidad, aislamiento temático, cantidad exacta, dificultad, selección priorizada, rachas, dominio, repetición espaciada, generación paginada y flujos de cuenta con un servicio de correo simulado.
 
-Los cuestionarios habituales admiten hasta 40 preguntas. El simulacro ofrece hasta el número de casos con explicaciones y páginas verificadas para el tema elegido (seis por cada PDF inicial). Para abrir directamente una página citada, selecciona tu copia del PDF desde el botón de la fuente.
+Los cuestionarios y simulacros de Cultura general admiten 40 preguntas por sesión. El simulacro indica cuántas preguntas con evidencia paginada tiene cada material. El PDF de Cultura general está disponible en el sitio. Para abrir una referencia de un PDF propio, selecciona tu copia desde el botón de la fuente.
 
 Para inspeccionar distribución, longitud de preguntas y posibles pistas en las opciones:
 
@@ -100,6 +100,7 @@ La confirmación por correo permanece activa. El registro público está habilit
 ## Arquitectura
 
 - `data.js`: módulos y banco académico inicial.
+- `general-knowledge.js` y `cultura-general.pdf`: el material inicial y sus preguntas de práctica.
 - `advanced-questions.js`: casos y preguntas de razonamiento avanzado.
 - `quiz-engine.js`: aislamiento, unicidad, prioridades, mezcla por nivel, racha, dominio y repetición espaciada.
 - `study-cases.js` y `study-engine.js`: casos con referencias, selección de simulacros y planes personales.

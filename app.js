@@ -4,8 +4,9 @@ import {generatePageBackedQuestions,reconstructPageText,upgradeCustomModule} fro
 import {cloudConfig,cloudEnabled} from './cloud-config.js?v=15';
 import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js?v=17';
 import {studyCases} from './study-cases.js?v=17';
-import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js?v=17';
+import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js?v=18';
 import {createClassroom} from './classroom.js?v=17';
+import {generalKnowledge,generalQuestions} from './general-knowledge.js?v=18';
 
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
@@ -101,10 +102,12 @@ function scheduleCloudSave(){
   syncTimer=setTimeout(()=>queueCloudSave(owner),700);
 }
 const save=()=>{try{localStorage.setItem(activeStoreKey(),JSON.stringify(state));progressRevision++;scheduleCloudSave();return true}catch(error){console.error(error);toast('No queda espacio local. Exporta o elimina algún PDF para continuar.');return false}};
-const modules=()=>[...seedModules,...state.customModules];
-const questions=()=>[...seedQuestions,...state.customModules.flatMap(module=>module.questions||[])];
-const studyItems=()=>[...questions(),...studyCases];
-const evidenceBank=()=>[...studyCases,...state.customModules.flatMap(module=>module.questions||[])];
+const modules=()=>[generalKnowledge,...state.customModules];
+const moduleById=id=>modules().find(module=>module.id===id)||seedModules.find(module=>module.id===id);
+const questions=()=>[...generalQuestions,...state.customModules.flatMap(module=>module.questions||[])];
+const studyItems=()=>[...questions(),...seedQuestions,...studyCases];
+const evidenceBank=()=>questions();
+const reviewEvidence=()=>[...evidenceBank(),...studyCases];
 const shuffle=items=>{const result=[...items];for(let index=result.length-1;index>0;index--){const other=Math.floor(Math.random()*(index+1));[result[index],result[other]]=[result[other],result[index]]}return result};
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
 const safeColor=value=>/^#[0-9a-f]{6}$/i.test(String(value))?value:'#2dd4bf';
@@ -143,7 +146,7 @@ function show(name,title,eyebrow='Tu espacio de estudio'){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function stats(){const total=state.attempts.reduce((sum,item)=>sum+item.total,0),correct=state.attempts.reduce((sum,item)=>sum+item.correct,0);return{attempts:state.attempts.length,total,accuracy:total?Math.round(correct/total*100):0}}
-function moduleProgress(id){const item=state.moduleStats[id],pool=questions().filter(question=>question.module===id),seen=pool.filter(question=>state.seenQuestions.includes(question.id)).length;return calculateMastery({correct:item?.correct||0,total:item?.total||0,seen,target:Math.min(40,pool.length)})}
+function moduleProgress(id){const item=state.moduleStats[id],pool=studyItems().filter(question=>question.module===id),seen=pool.filter(question=>state.seenQuestions.includes(question.id)).length;return calculateMastery({correct:item?.correct||0,total:item?.total||0,seen,target:Math.min(40,pool.length)})}
 function isUnlocked(question){return state.seenQuestions.includes(question.id)||state.completedModules.includes(question.module)||Boolean(state.mistakes[question.id])}
 function unlockedCards(){return studyItems().filter(question=>studyCases.includes(question)
   ? state.seenQuestions.includes(question.id)||Boolean(state.mistakes[question.id])
@@ -401,8 +404,10 @@ async function signOutAccount(){
 }
 
 function moduleCard(module,mode='quiz'){
-  const total=questions().filter(q=>q.module===module.id).length,progress=moduleProgress(module.id),unlocked=unlockedCards().filter(q=>q.module===module.id).length,color=safeColor(module.color),custom=state.customModules.some(item=>item.id===module.id);
-  const actions=custom&&mode==='quiz'?`<div class="module-actions"><button class="delete-module" data-delete-module="${module.id}">Eliminar PDF</button></div>`:'';
+  const total=(mode==='cards'?studyItems():questions()).filter(q=>q.module===module.id).length,progress=moduleProgress(module.id),unlocked=unlockedCards().filter(q=>q.module===module.id).length,color=safeColor(module.color),custom=state.customModules.some(item=>item.id===module.id);
+  let actions='';
+  if(mode==='quiz'&&module===generalKnowledge)actions=`<div class="module-actions"><a class="text-btn module-pdf" href="${generalKnowledge.materialUrl}" target="_blank" rel="noopener">Leer PDF <span aria-hidden="true">↗</span></a></div>`;
+  if(custom&&mode==='quiz')actions=`<div class="module-actions"><button class="delete-module" data-delete-module="${module.id}">Eliminar PDF</button></div>`;
   return `<article class="module ${actions?'has-actions':''}"><div class="icon" style="background:${color}22">${module.icon}</div><h3>${esc(module.title)}</h3><p>${mode==='cards'?`${unlocked} de ${total} flashcards desbloqueadas`:esc(module.short)}</p><div class="meta"><span>${total} preguntas</span><span>${progress}% dominio</span></div><div class="progress"><i style="width:${mode==='cards'?(total?unlocked/total*100:0):progress}%;background:${color}"></i></div><div class="module-source"><span aria-hidden="true">⌁</span><span>${esc(module.source||'Material de estudio')}</span></div><button class="open" data-${mode==='cards'?'deck':'module'}="${module.id}" aria-label="${mode==='cards'?'Estudiar':'Abrir'} ${esc(module.title)}"></button>${actions}</article>`;
 }
 function bindModuleCards(){
@@ -464,7 +469,7 @@ function openStudyPlanner(){
   const form=$('#studyPlanForm');
   const build=()=>makeStudyPlan({
     minutes:Number($('#planMinutes').value),module:$('#planModule').value,
-    questions:questions(),reviewQuestions:studyItems(),cases:evidenceBank(),due:dueCards(),mistakes:state.mistakes,seen:state.seenQuestions
+    questions:questions(),reviewQuestions:studyItems(),cases:reviewEvidence(),due:dueCards(),mistakes:state.mistakes,seen:state.seenQuestions
   });
   const labels={cases:'casos nuevos para tus errores',cards:'flashcards pendientes',fresh:'preguntas sin ver'};
   const update=()=>{
@@ -520,7 +525,15 @@ function advancePlan(detail){
   $('#planHome').onclick=home;
   $('#planReview').onclick=renderMistakes;
 }
-function renderLibrary(){show('library','Biblioteca','Todo tu material');$('#library').innerHTML=`<div class="section-head"><div><h2>Módulos de estudio</h2><p>${modules().length} módulos · ${questions().length} preguntas de práctica</p></div></div><div class="modules">${modules().map(module=>moduleCard(module)).join('')}<button class="upload-card" data-upload><div><span style="font-size:35px" aria-hidden="true">＋</span><b>Añadir PDF</b><span>Hasta 60 preguntas, según el contenido útil del archivo</span></div></button></div>`;bindModuleCards()}
+function renderLibrary(){
+  show('library','Biblioteca','Todo tu material');
+  const personal=state.customModules;
+  $('#library').innerHTML=`<div class="section-head"><div><h2>Material inicial</h2></div></div>
+    <div class="modules">${moduleCard(generalKnowledge)}</div>
+    <div class="section-head"><div><h2>Mis PDFs</h2><p>${personal.length?personal.length+' '+(personal.length===1?'archivo personal':'archivos personales'):'Agrega tus propios materiales de estudio.'}</p></div></div>
+    <div class="modules">${personal.map(module=>moduleCard(module)).join('')}<button class="upload-card" data-upload><div><span style="font-size:35px" aria-hidden="true">＋</span><b>Añadir PDF</b><span>Hasta 60 preguntas, según el contenido útil del archivo</span></div></button></div>`;
+  bindModuleCards();
+}
 
 function openSetup(id){
   session.module=id;
@@ -641,7 +654,7 @@ function evidenceDetails(q){
 }
 
 function openSource(q){
-  const module=modules().find(item=>item.id===q.module);
+  const module=moduleById(q.module);
   if(!q.sourcePages?.length||!module)return;
   const dialog=$('#sourceDialog');
   $('#sourceTitle').textContent=module.source;
@@ -649,18 +662,25 @@ function openSource(q){
   $('#sourceEvidence').textContent=q.explanation;
   const links=$('#sourceLinks');
   let url;
-  const showLinks=file=>{
-    if(url)URL.revokeObjectURL(url);
-    url=URL.createObjectURL(file);
+  const showLinks=href=>{
     links.replaceChildren(...q.sourcePages.map(page=>{
       const a=document.createElement('a');a.className='text-btn';a.target='_blank';a.rel='noopener';
-      a.href=`${url}#page=${page}`;a.textContent=`Abrir página ${page}`;return a;
+      a.href=`${href}#page=${page}`;a.textContent=`Abrir página ${page}`;return a;
     }));
   };
+  const showFile=file=>{
+    if(url)URL.revokeObjectURL(url);
+    url=URL.createObjectURL(file);
+    showLinks(url);
+  };
   links.replaceChildren();
-  const stored=pdfFiles.get(module.id);
-  if(stored)showLinks(stored);
   const input=$('#sourcePdf');
+  const bundled=module===generalKnowledge;
+  input.hidden=bundled;
+  $('#sourceDialog label[for="sourcePdf"]').hidden=bundled;
+  if(bundled)showLinks(generalKnowledge.materialUrl);
+  const stored=pdfFiles.get(module.id);
+  if(stored)showFile(stored);
   input.value='';
   input.onchange=()=>{
     const file=input.files[0];
@@ -670,14 +690,14 @@ function openSource(q){
       return;
     }
     pdfFiles.set(module.id,file);
-    showLinks(file);
+    showFile(file);
   };
   dialog.onclose=()=>{input.value='';if(url)setTimeout(()=>URL.revokeObjectURL(url),30_000)};
   dialog.showModal();
 }
 function renderQuestion(){
   const q=session.questions[session.index];
-  const module=modules().find(item=>item.id===q.module);
+  const module=moduleById(q.module);
   const level=difficultyLabel(q.difficulty);
   const exam=session.mode==='exam';
   session.answered=false;
@@ -889,7 +909,7 @@ function finishQuiz(){
 function openReviewCases(ids){
   const chosen=new Set(ids||Object.keys(state.mistakes));
   const originals=studyItems().filter(q=>chosen.has(q.id));
-  const cases=selectReviewCases(originals,evidenceBank(),state.mistakes,state.seenQuestions);
+  const cases=selectReviewCases(originals,reviewEvidence(),state.mistakes,state.seenQuestions);
   if(cases.length){
     beginQuiz(buildQuestionSet(cases,cases.length),{mode:'review',difficulty:'exam'});
     return;
@@ -901,12 +921,13 @@ function openReviewCases(ids){
 }
 function renderFlashcards(){
   show('flashcards','Flashcards','Aprendizaje continuo');const unlocked=unlockedCards(),queue=reviewQueue();
-  $('#flashcards').innerHTML=`<div class="learning-hero"><div><span class="tag">REPASO INTELIGENTE</span><h2>${unlocked.length?(queue.length?`${queue.length} tarjetas listas para hoy`:'Repaso diario completado'):'Tus flashcards se desbloquean al estudiar'}</h2><p>Los quizzes y las flashcards comparten el mismo calendario. No existe límite de tarjetas: el sistema crece con cada módulo y prioriza lo que más te cuesta.</p><button class="primary" id="smartReview" ${queue.length?'':'disabled'}>${queue.length?'Comenzar repaso':unlocked.length?'Vuelve después':'Haz un quiz primero'}</button></div><div class="learning-score"><strong>${learningScore()}%</strong><span>memoria consolidada</span></div></div><div class="section-head"><div><h2>Mazos por tema</h2><p>${unlocked.length} de ${studyItems().length} tarjetas desbloqueadas · sin límite diario</p></div></div><div class="modules">${modules().map(module=>moduleCard(module,'cards')).join('')}</div>`;
+  const decks=[...modules(),...seedModules.filter(module=>unlocked.some(q=>q.module===module.id))];
+  $('#flashcards').innerHTML=`<div class="learning-hero"><div><span class="tag">REPASO INTELIGENTE</span><h2>${unlocked.length?(queue.length?`${queue.length} tarjetas listas para hoy`:'Repaso diario completado'):'Tus flashcards se desbloquean al estudiar'}</h2><p>Los quizzes y las flashcards comparten el mismo calendario. No existe límite de tarjetas: el sistema crece con cada módulo y prioriza lo que más te cuesta.</p><button class="primary" id="smartReview" ${queue.length?'':'disabled'}>${queue.length?'Comenzar repaso':unlocked.length?'Vuelve después':'Haz un quiz primero'}</button></div><div class="learning-score"><strong>${learningScore()}%</strong><span>memoria consolidada</span></div></div><div class="section-head"><div><h2>Mazos por tema</h2><p>${unlocked.length} de ${studyItems().length} tarjetas desbloqueadas · sin límite diario</p></div></div><div class="modules">${decks.map(module=>moduleCard(module,'cards')).join('')}</div>`;
   if(queue.length)$('#smartReview').onclick=()=>startCards(queue);$$('[data-deck]').forEach(button=>button.onclick=()=>{const cards=unlocked.filter(q=>q.module===button.dataset.deck);cards.length?startCards(cards):toast('Responde preguntas de este tema para desbloquear sus flashcards.')});
 }
 function startCards(cards,inPlan=false){const unique=[...new Map((cards||[]).filter(Boolean).map(card=>[card.id,card])).values()];if(!unique.length){toast('No hay tarjetas pendientes en este momento.');return}cardSession={cards:shuffle(unique),index:0,revealed:false,inPlan};show('flashcards','Sesión de flashcards',inPlan?`Plan de hoy · ${activePlan.index+1}/${activePlan.steps.length}`:'Repetición espaciada');renderCard()}
 function renderCard(){
-  const q=cardSession.cards[cardSession.index],module=modules().find(item=>item.id===q.module),progress=Math.round((cardSession.index+1)/cardSession.cards.length*100);
+  const q=cardSession.cards[cardSession.index],module=moduleById(q.module),progress=Math.round((cardSession.index+1)/cardSession.cards.length*100);
   $('#flashcards').innerHTML=`<div class="card-session"><div class="quiz-top"><button class="ghost" id="closeCards" aria-label="Cerrar flashcards">×</button><div class="quiz-progress" role="progressbar" aria-label="Progreso de flashcards" aria-valuemin="1" aria-valuemax="${cardSession.cards.length}" aria-valuenow="${cardSession.index+1}"><i style="width:${progress}%"></i></div><span>${cardSession.index+1} / ${cardSession.cards.length}</span></div><button class="study-card" id="flipCard" aria-label="Voltear tarjeta" aria-pressed="false"><div class="card-face card-front"><span>${esc(module?.title||'Módulo')}</span><h2>${esc(q.text)}</h2><small>Toca o presiona Espacio para ver la respuesta</small></div><div class="card-face card-back"><span>RESPUESTA</span><h2>${esc(q.options[q.answer])}</h2><p>${esc(q.explanation)}</p></div></button><div class="rating" id="rating" hidden><p>¿Qué tan bien la recordaste? · usa 1–4</p><div><button data-rate="again">Otra vez<small>1 min</small></button><button data-rate="hard">Difícil<small>1 día</small></button><button data-rate="good">Bien<small>3+ días</small></button><button data-rate="easy">Fácil<small>7+ días</small></button></div></div></div>`;
   $('#flipCard').onclick=()=>{cardSession.revealed=!cardSession.revealed;$('#flipCard').classList.toggle('flipped',cardSession.revealed);$('#flipCard').setAttribute('aria-pressed',String(cardSession.revealed));$('#rating').hidden=!cardSession.revealed};$('#closeCards').onclick=()=>{if(cardSession.inPlan){if(confirm('¿Salir del plan? Las tarjetas calificadas ya se guardaron.'))home()}else renderFlashcards()};$$('[data-rate]').forEach(button=>button.onclick=()=>rateCard(q,button.dataset.rate));
 }
@@ -926,15 +947,15 @@ function rateCard(q,rating){
 function renderMistakes(){
   show('mistakes','Repaso combinado','Quiz + flashcards');
   const queue=reviewQueue(),dueIds=new Set(dueCards().map(question=>question.id)),errorCount=studyItems().filter(q=>state.mistakes[q.id]>0).length;
-  const cases=selectReviewCases(studyItems(),evidenceBank(),state.mistakes,state.seenQuestions);
-  $('#mistakes').innerHTML=queue.length?`<div class="section-head"><div><h2>Plan de refuerzo</h2><p>${errorCount} errores activos · ${dueIds.size} tarjetas pendientes · ${cases.length} casos nuevos disponibles</p></div><div class="lesson-actions">${cases.length?'<button class="secondary" id="reviewCases">Practicar casos nuevos</button>':''}<button class="ghost" id="reviewAll">Repasar con tarjetas</button></div></div><div class="list">${queue.map(q=>{const count=state.mistakes[q.id]||0,module=modules().find(item=>item.id===q.module);return `<div class="list-item"><span style="font-size:24px" aria-hidden="true">${count?'↻':'◇'}</span><div class="grow"><h3>${esc(q.text)}</h3><p>${esc(module?.title||'Módulo personal')} · ${difficultyLabel(q.difficulty)}</p></div><span class="pill">${count?`${count} ${count===1?'error':'errores'}`:'Repaso programado'}</span></div>`}).join('')}</div>`:`<div class="empty"><span class="big">🎯</span><h2>Todo al día</h2><p>No existen errores activos ni flashcards vencidas.</p></div>`;
+  const cases=selectReviewCases(studyItems(),reviewEvidence(),state.mistakes,state.seenQuestions);
+  $('#mistakes').innerHTML=queue.length?`<div class="section-head"><div><h2>Plan de refuerzo</h2><p>${errorCount} errores activos · ${dueIds.size} tarjetas pendientes · ${cases.length} casos nuevos disponibles</p></div><div class="lesson-actions">${cases.length?'<button class="secondary" id="reviewCases">Practicar casos nuevos</button>':''}<button class="ghost" id="reviewAll">Repasar con tarjetas</button></div></div><div class="list">${queue.map(q=>{const count=state.mistakes[q.id]||0,module=moduleById(q.module);return `<div class="list-item"><span style="font-size:24px" aria-hidden="true">${count?'↻':'◇'}</span><div class="grow"><h3>${esc(q.text)}</h3><p>${esc(module?.title||'Módulo personal')} · ${difficultyLabel(q.difficulty)}</p></div><span class="pill">${count?`${count} ${count===1?'error':'errores'}`:'Repaso programado'}</span></div>`}).join('')}</div>`:`<div class="empty"><span class="big">🎯</span><h2>Todo al día</h2><p>No existen errores activos ni flashcards vencidas.</p></div>`;
   if(cases.length)$('#reviewCases').onclick=()=>openReviewCases();
   if(queue.length)$('#reviewAll').onclick=()=>startCards(queue);
 }
 function renderHistory(){
   show('history','Historial','Tu recorrido de aprendizaje');
   const summary=stats(),average=summary.attempts?Math.round(state.attempts.reduce((sum,item)=>sum+(item.total?item.correct/item.total*100:0),0)/summary.attempts):0,totalPoints=state.attempts.reduce((sum,item)=>sum+(Number(item.score)||0),0);
-  $('#history').innerHTML=state.attempts.length?`<div class="history-summary"><div><span>Promedio por sesión</span><strong>${average}%</strong></div><div><span>Preguntas respondidas</span><strong>${summary.total}</strong></div><div><span>Puntos acumulados</span><strong>${totalPoints}</strong></div></div><div class="section-head"><div><h2>Sesiones recientes</h2><p>${authUser?'Las 50 más recientes están vinculadas a tu cuenta':'Las 50 más recientes se guardan en este dispositivo'}</p></div></div><div class="list">${state.attempts.map(attempt=>{const module=attempt.module==='all'?'Quiz combinado':modules().find(item=>item.id===attempt.module)?.title||'Módulo eliminado';return `<div class="list-item"><span style="font-size:25px" aria-hidden="true">${attempt.correct/attempt.total>=.8?'🏆':'📚'}</span><div class="grow"><h3>${esc(module)}</h3><p>${new Date(attempt.date).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})} · ${modeLabel(attempt.mode)} · ${difficultyLabel(attempt.difficulty)} · 🔥 ${attempt.bestStreak||0}</p></div><span class="pill">${attempt.correct}/${attempt.total}</span><b>${attempt.score} pts</b></div>`}).join('')}</div>`:`<div class="empty"><span class="big">◷</span><h2>Aquí aparecerá tu historial</h2><p>Completa una sesión para comenzar a medir tu avance.</p></div>`;
+  $('#history').innerHTML=state.attempts.length?`<div class="history-summary"><div><span>Promedio por sesión</span><strong>${average}%</strong></div><div><span>Preguntas respondidas</span><strong>${summary.total}</strong></div><div><span>Puntos acumulados</span><strong>${totalPoints}</strong></div></div><div class="section-head"><div><h2>Sesiones recientes</h2><p>${authUser?'Las 50 más recientes están vinculadas a tu cuenta':'Las 50 más recientes se guardan en este dispositivo'}</p></div></div><div class="list">${state.attempts.map(attempt=>{const module=attempt.module==='all'?'Quiz combinado':moduleById(attempt.module)?.title||'Módulo eliminado';return `<div class="list-item"><span style="font-size:25px" aria-hidden="true">${attempt.correct/attempt.total>=.8?'🏆':'📚'}</span><div class="grow"><h3>${esc(module)}</h3><p>${new Date(attempt.date).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})} · ${modeLabel(attempt.mode)} · ${difficultyLabel(attempt.difficulty)} · 🔥 ${attempt.bestStreak||0}</p></div><span class="pill">${attempt.correct}/${attempt.total}</span><b>${attempt.score} pts</b></div>`}).join('')}</div>`:`<div class="empty"><span class="big">◷</span><h2>Aquí aparecerá tu historial</h2><p>Completa una sesión para comenzar a medir tu avance.</p></div>`;
 }
 
 async function upload(files){

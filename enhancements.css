@@ -410,6 +410,7 @@ html[data-contrast="light"] .switch::after { transform: translateX(16px); backgr
 }
 .delete-module:hover { color: var(--danger); }
 .module.has-actions .open { bottom: 38px; }
+.module-pdf { display: inline-block; min-height: 32px; padding-block: 6px; }
 
 .learning-hero {
   border-radius: 22px;

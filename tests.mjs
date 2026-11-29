@@ -7,6 +7,7 @@ import {generatePageBackedQuestions,generatePdfQuestions,reconstructPageText,upg
 import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js';
 import {studyCases} from './study-cases.js';
 import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js';
+import {generalChapters,generalKnowledge,generalQuestions} from './general-knowledge.js';
 
 assert.equal(seedModules.length,3);
 assert.equal(seedQuestions.length,180);
@@ -134,6 +135,19 @@ assert.ok(pageBank.every(q=>q.rationales.length===4&&new Set(q.options).size===4
 assert.equal(generatePageBackedQuestions({moduleId:'corto',pageTexts:extracts.slice(0,2)}).length,0);
 console.log('✓ Casos nuevos, plan por tiempo, simulacro sin repetir y evidencia paginada validados');
 
+assert.equal(generalChapters.length,8);
+assert.equal(generalQuestions.length,48);
+assert.equal(new Set(generalQuestions.map(item=>item.id)).size,48);
+assert.equal(new Set(generalQuestions.map(item=>item.text)).size,48);
+assert.ok(generalQuestions.every(q=>q.module===generalKnowledge.id&&q.sourcePages[0]>=1&&q.sourcePages[0]<=8
+  &&new Set(q.options).size===4&&q.rationales[q.answer]===q.explanation));
+const generalExam=selectExamQuestions([...seedQuestions,...generalQuestions],generalKnowledge.id,40,[],()=>.3);
+assert.equal(generalExam.length,40);
+assert.ok(generalExam.every(q=>q.module===generalKnowledge.id));
+assert.ok(generalExam.slice(0,24).every(q=>q.difficulty==='exam'||q.difficulty==='hard'));
+assert.equal((await readFile(new URL(generalKnowledge.materialUrl,import.meta.url))).subarray(0,5).toString(),'%PDF-');
+console.log('✓ Cultura general tiene un PDF válido y sesiones de 40 preguntas con prioridad avanzada');
+
 let streak={current:0,best:0};
 for(const correct of [true,true,true,false,true,true,false])streak=updateStreak(streak.current,streak.best,correct);
 assert.deepEqual(streak,{current:0,best:3});
@@ -151,7 +165,7 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
 assert.match(indexHtml,/data-theme="focus"/);
-assert.match(indexHtml,/app\.js\?v=17/);
+assert.match(indexHtml,/app\.js\?v=18/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);
 assert.match(indexHtml,/id="accountOverlay"/);
 assert.match(appSource,/const authRequired=true/);
