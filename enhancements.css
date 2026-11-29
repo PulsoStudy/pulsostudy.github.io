@@ -20,6 +20,7 @@ html[data-theme="focus"] {
   --danger: #ff6b7a;
   --review-ink: #e6c18c;
   --shadow: 0 22px 70px #01080c99;
+  --display-font: "Source Serif 4", Georgia, serif;
   color-scheme: dark;
 }
 
@@ -229,7 +230,7 @@ button:disabled { cursor: not-allowed; opacity: .52; transform: none !important;
   color: var(--text);
   cursor: pointer;
 }
-.theme-trigger > span:first-child {
+.theme-trigger > .line-icon {
   width: 22px;
   height: 22px;
   display: grid;
@@ -814,12 +815,42 @@ nav button:focus-visible,
   font-weight: 700;
   line-height: 1;
 }
-nav .app-icon { width: 25px; height: 25px; background: transparent; color: currentColor; }
-nav button:is(:hover,.active) .app-icon { color: var(--accent); }
+.line-icon {
+  display: inline-block;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  vertical-align: -.19em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+nav .line-icon { width: 20px; height: 20px; }
+nav button:is(:hover,.active) .line-icon { color: var(--accent); }
+.shortcut-arrow .line-icon, .module-pdf .line-icon { width: 16px; height: 16px; }
+.home-hero .line-icon, .card-reveal .line-icon, .compact-upload .line-icon { margin-inline-start: 3px; width: 16px; height: 16px; }
 #dueBadge { background: var(--accent); color: var(--accent-on); }
 #mistakeBadge { background: #f3c484; color: #33220f; }
-.streak .app-icon { width: 22px; height: 22px; background: transparent; }
-.brand > span, .mobile-brand, .account-brand > span { color: var(--accent-on); }
+.streak .line-icon { width: 17px; height: 17px; color: var(--accent); }
+.brand > .product-mark, .mobile-brand.product-mark, .account-brand > .product-mark, .account-mark.product-mark {
+  background: url("./favicon.svg?v=21") center/100% no-repeat;
+  border: 1px solid var(--border);
+  box-shadow: none;
+}
+#pageTitle,
+.home-hero h2,
+.featured-module h3,
+.auth-entry h2,
+.study-result h2 {
+  font-family: var(--display-font);
+  font-weight: 600;
+  letter-spacing: -.035em;
+}
+#pageTitle { font-size: clamp(24px,3vw,36px); line-height: 1.13; overflow-wrap: anywhere; }
+.view.active { animation: editorialPage .2s ease-out; }
+@keyframes editorialPage { from { opacity: .82; transform: translateY(3px); } }
 .home-hero {
   min-height: clamp(245px, 26vw, 350px);
   display: flex;
@@ -832,7 +863,7 @@ nav button:is(:hover,.active) .app-icon { color: var(--accent); }
   box-shadow: var(--shadow);
 }
 .home-hero-content { max-width: min(30rem, 67%); }
-.home-hero h2 { font-size: clamp(29px, 4vw, 49px); line-height: 1.08; letter-spacing: -.045em; margin: 0; }
+.home-hero h2 { font-size: clamp(30px, 4.4vw, 53px); line-height: 1.08; margin: 0; }
 .home-hero p { margin: 13px 0 24px; color: #e2eee4; line-height: 1.55; }
 .home-hero-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; }
 .home-hero .secondary {
@@ -929,7 +960,33 @@ nav button:is(:hover,.active) .app-icon { color: var(--accent); }
   place-items: center;
   padding: clamp(8px,1.65vw,17px);
 }
-.module-preview img { display: block; width: 100%; height: auto; border-radius: 3px; box-shadow: 1px 3px 10px #0a201980; }
+.editorial-cover {
+  width: 100%;
+  aspect-ratio: 7/10;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  container-type: inline-size;
+  border-radius: 3px;
+  background: #f4e8cd;
+  color: #172f24;
+  overflow: hidden;
+  box-shadow: 1px 3px 10px #0a201980;
+}
+.cover-title {
+  position: relative;
+  z-index: 1;
+  padding: 12cqw 7cqw 0;
+  text-align: center;
+  font: 600 16cqw/1.02 var(--display-font);
+  letter-spacing: -.04em;
+}
+.cover-illustration {
+  display: block;
+  aspect-ratio: 1;
+  background: var(--art-cultura-general) center / cover no-repeat;
+  mix-blend-mode: multiply;
+}
 .module-card .progress { background: var(--border); }
 .module-card .progress i { background: var(--accent); }
 .module-card .module-actions { justify-content: start; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
@@ -952,7 +1009,7 @@ body.account-required .account-dialog:has(.auth-visual) {
   grid-column: 2;
   grid-row: 1;
   min-height: 100%;
-  background: linear-gradient(0deg,#0b241840,#0b241811), #142820 url("./pulso-estudio.webp") right center / cover no-repeat;
+  background: linear-gradient(0deg,#0b241828,#0b24180a), #142820 var(--art-acceso) center / cover no-repeat;
 }
 .auth-visual + .auth-entry {
   grid-column: 1;
@@ -1041,6 +1098,52 @@ body.account-required .account-dialog:has(.auth-visual) {
 .result-review-preview ul { list-style: none; margin: 0; padding: 0; }
 .result-review-preview li { display: grid; gap: 4px; overflow-wrap: anywhere; padding: 9px 0; border-top: 1px solid var(--border); }
 .result-review-preview li span { color: var(--muted); }
+.journal-group { margin-block: 24px; }
+.journal-group > h2 { margin: 0; font: 600 clamp(18px,2vw,23px)/1.3 var(--display-font); }
+.journal-list { padding: 0; margin: 8px 0 0; list-style: none; }
+.journal-row {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto;
+  align-items: start;
+  gap: 10px 13px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--border);
+}
+.journal-copy { min-width: 0; overflow-wrap: anywhere; }
+.journal-copy h3 { margin: 0; font-size: 14px; line-height: 1.45; }
+.journal-copy p { color: var(--muted); margin: 3px 0 0; font-size: 12px; line-height: 1.4; }
+.journal-status { color: var(--muted); text-align: end; font-size: 12px; margin-top: 5px; }
+.journal-status.needs-review, .journal-review-icon { color: var(--review-ink); }
+.journal-score { display: grid; justify-items: end; gap: 4px; font-variant-numeric: tabular-nums; }
+.journal-score.strong > strong { color: var(--accent); }
+.journal-score small { color: var(--muted); white-space: nowrap; }
+.journal-summary > div { border: 0; border-bottom: 1px solid var(--border); border-radius: 0; background: none; padding: 8px 0; }
+.history-timeline .journal-group { position: relative; padding-inline-start: 21px; }
+.history-timeline .journal-group::before { position: absolute; content: ""; inset: 9px auto 0 3px; border-inline-start: 1px solid var(--border); }
+.history-timeline .journal-group > h2::before { position: absolute; content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); inset: 8px auto auto 0; }
+.editorial-empty h2 { font: 600 24px/1.22 var(--display-font); color: var(--text); }
+.review-intro { align-items: flex-start; }
+.class-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 11px; }
+.class-heading h2 { font: 600 clamp(22px,2.5vw,30px)/1.16 var(--display-font); overflow-wrap: anywhere; }
+.class-heading > small { color: var(--muted); }
+.class-heading > button { margin-inline-start: auto; }
+.class-overview { border-color: transparent; }
+.class-hub .class-panel { border-width: 1px 0 0; border-radius: 0; background: transparent; padding-inline: 0; }
+.class-hub .class-panel h2 { font: 600 22px/1.25 var(--display-font); }
+.class-hub { gap: clamp(14px,4vw,30px); }
+.class-list button.class-room-link {
+  display: grid;
+  grid-template-columns: auto minmax(0,1fr) auto auto;
+  gap: 9px;
+  border: 0;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  padding: 10px 0;
+  color: var(--text);
+  cursor: pointer;
+}
+.class-room-link b { overflow-wrap: anywhere; }
+.class-room-link:hover b { color: var(--accent); }
 .auth-switch button:focus-visible, .auth-help summary:focus-visible, .home-hero-link:focus-visible, .module-pdf:focus-visible {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
@@ -1061,6 +1164,11 @@ body.account-required .account-dialog:has(.auth-visual) {
   nav { grid-template-columns: repeat(6, minmax(0,1fr)); }
   nav button { min-width: 0; }
   nav button em { font-size: clamp(8px,2.4vw,11px); }
+  #pageTitle { font-size: clamp(20px,5.7vw,26px); }
+  .journal-row { gap: 7px 10px; }
+  .journal-status { grid-column: 2 / -1; text-align: start; margin: 0; }
+  .history-timeline .journal-group { padding-inline-start: 15px; }
+  .review-intro .lesson-actions { margin-top: 8px; }
   .class-actions, .lesson-controls, .lesson-settings { grid-template-columns: 1fr; }
   .home-hero { min-height: 224px; background-position: 56% center; background-blend-mode: normal; padding: 22px; background-image: linear-gradient(90deg,#10251ce8,#10251ca6 57%,#10251c43),url("./pulso-estudio.webp"); }
   .home-hero-content { max-width: 100%; }
