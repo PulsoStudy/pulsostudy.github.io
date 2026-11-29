@@ -26,6 +26,7 @@ El acceso requiere una cuenta gratuita. El portal permite registrarse con nombre
 - Actividad de los últimos siete días que diferencia sesiones de práctica y repaso. Conserva las fechas disponibles del historial anterior.
 - Dashboard con siguiente mejor acción, dominio por cobertura y precisión, y métricas reales.
 - Tema Bosque predeterminado con acentos menta, variantes Enfoque, Esmeralda y Menta, y fondo oscuro o claro.
+- Identidad de página y pulso, portada ilustrada de Cultura general e Historial agrupado por fecha. Las fuentes Inter y Source Serif 4 se sirven con el sitio e incluyen sus licencias.
 - Carga local de PDFs con detección de duplicados y hasta 60 preguntas por archivo según el texto disponible.
 - Interfaz responsiva, atajos de teclado y soporte para movimiento reducido.
 - Registro e inicio de sesión con nombre visible, correo y contraseña.

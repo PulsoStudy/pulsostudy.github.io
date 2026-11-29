@@ -5,7 +5,7 @@ import {cloudConfig,cloudEnabled} from './cloud-config.js?v=15';
 import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js?v=20';
 import {studyCases} from './study-cases.js?v=17';
 import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js?v=18';
-import {createClassroom} from './classroom.js?v=17';
+import {createClassroom} from './classroom.js?v=21';
 import {generalKnowledge,generalQuestions} from './general-knowledge.js?v=18';
 import {activityFromProgress,localStudyDate,mergeStudyActivity,studyWeek} from './study-activity.js?v=20';
 
@@ -115,11 +115,13 @@ const evidenceBank=()=>questions();
 const reviewEvidence=()=>[...evidenceBank(),...studyCases];
 const shuffle=items=>{const result=[...items];for(let index=result.length-1;index>0;index--){const other=Math.floor(Math.random()*(index+1));[result[index],result[other]]=[result[other],result[index]]}return result};
 const esc=value=>String(value).replace(/[&<>"']/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
+const lineIcon=name=>`<svg class="line-icon" viewBox="0 0 24 24" aria-hidden="true"><use href="./pulso-icons.svg?v=21#${name}"></use></svg>`;
+const pulsoMark='<span class="product-mark" aria-hidden="true"></span>';
 const difficultyLabel=value=>({all:'Adaptativa',easy:'Fácil',medium:'Media',hard:'Difícil',exam:'Examen'}[value]||value);
 const difficultySkill=value=>({easy:'Recuerdo guiado',medium:'Aplicación',hard:'Análisis multiconcepto',exam:'Casos y síntesis'}[value]||'Práctica adaptativa');
 const modeLabel=mode=>({study:'Estudio',challenge:'Reto',exam:'Simulacro',review:'Casos de repaso',class:'Clase'}[mode]||'Estudio');
 const themeNames={focus:'Enfoque',emerald:'Esmeralda',forest:'Bosque',mint:'Menta'};
-const classroom=createClassroom({element:$('#classes'),account,topics:seedModules,escape:esc,
+const classroom=createClassroom({element:$('#classes'),account,topics:seedModules,escape:esc,icon:lineIcon,
   userId:()=>accountGate?null:authUser?.id,
   makeItems:(module,count)=>buildAdaptiveQuestionSet(seedQuestions,count,{module,difficulty:'exam'}),
   onResult:recordClassResult});
@@ -239,7 +241,7 @@ function openAccount(mode='login',notice=null){
   setAppLocked(true);
   if(!cloudEnabled){
     accountGate='setup';
-    $('#accountDialog').innerHTML=`<div class="account-mark" aria-hidden="true">PS</div><span class="tag">ACCESO OBLIGATORIO</span><h2 id="accountTitle">Portal de usuarios preparado</h2><p class="account-lead">Pulso ahora requiere una cuenta para estudiar. El portal está listo; falta conectar el proyecto seguro de autenticación para habilitar el registro público.</p><div class="account-benefits"><span>✓ Cuenta personal con nombre</span><span>✓ Progreso privado y sincronizado</span><span>✓ Recuperación segura de acceso</span></div><div class="activation-note"><b>Activación pendiente</b><span>La biblioteca permanecerá bloqueada hasta conectar el servicio de cuentas.</span></div>`;
+    $('#accountDialog').innerHTML=`<div class="account-mark product-mark" aria-hidden="true"></div><span class="tag">ACCESO OBLIGATORIO</span><h2 id="accountTitle">Portal de usuarios preparado</h2><p class="account-lead">Pulso ahora requiere una cuenta para estudiar. El portal está listo; falta conectar el proyecto seguro de autenticación para habilitar el registro público.</p><div class="account-benefits"><span>✓ Cuenta personal con nombre</span><span>✓ Progreso privado y sincronizado</span><span>✓ Recuperación segura de acceso</span></div><div class="activation-note"><b>Activación pendiente</b><span>La biblioteca permanecerá bloqueada hasta conectar el servicio de cuentas.</span></div>`;
     return;
   }
   renderAuthForm(mode,{notice});refreshAuthHealth();
@@ -267,7 +269,7 @@ function renderAuthForm(mode='login',{email='',notice=null}={}){
   $('#accountDialog').innerHTML=`
     ${hasPassword?'<div class="auth-visual" aria-hidden="true"></div>':''}
     <div class="auth-entry">
-    <div class="account-brand"><span aria-hidden="true">PS</span><b>Pulso Study</b></div>
+    <div class="account-brand">${pulsoMark}<b>Pulso Study</b></div>
     ${hasPassword?`<div class="auth-switch" role="group" aria-label="Tipo de acceso">
       <button type="button" data-auth-mode="login" aria-pressed="${!register}">Entrar</button>
       <button type="button" data-auth-mode="register" aria-pressed="${register}">Crear una cuenta</button>
@@ -353,7 +355,7 @@ async function submitAuth(event,mode){
 }
 function renderPasswordUpdate(){
   accountGate='recovery';setAppLocked(true);$('#accountOverlay').hidden=false;document.body.classList.add('modal-open');
-  $('#accountDialog').innerHTML=`<div class="account-brand"><span>PS</span><div><b>Pulso Study</b><small>Recuperación segura</small></div></div><span class="tag">NUEVA CONTRASEÑA</span><h2 id="accountTitle">Protege nuevamente tu cuenta</h2><p class="account-lead">El enlace fue validado. Elige una contraseña nueva de al menos 8 caracteres para volver a entrar.</p><form id="passwordUpdateForm" class="account-form" novalidate><label>Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required></label><label>Confirmar contraseña<input name="confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Repite la contraseña" required></label><div class="form-message" id="passwordMessage" role="alert" hidden></div><button class="secondary wide" type="submit">Guardar contraseña y entrar</button></form><small class="privacy-note">Este paso solo está disponible desde un enlace de recuperación válido.</small>`;
+  $('#accountDialog').innerHTML=`<div class="account-brand">${pulsoMark}<div><b>Pulso Study</b><small>Recuperación segura</small></div></div><span class="tag">NUEVA CONTRASEÑA</span><h2 id="accountTitle">Protege nuevamente tu cuenta</h2><p class="account-lead">El enlace fue validado. Elige una contraseña nueva de al menos 8 caracteres para volver a entrar.</p><form id="passwordUpdateForm" class="account-form" novalidate><label>Nueva contraseña<input name="password" type="password" autocomplete="new-password" minlength="8" placeholder="Mínimo 8 caracteres" required></label><label>Confirmar contraseña<input name="confirm" type="password" autocomplete="new-password" minlength="8" placeholder="Repite la contraseña" required></label><div class="form-message" id="passwordMessage" role="alert" hidden></div><button class="secondary wide" type="submit">Guardar contraseña y entrar</button></form><small class="privacy-note">Este paso solo está disponible desde un enlace de recuperación válido.</small>`;
   $('#passwordUpdateForm').onsubmit=submitPasswordUpdate;$('#passwordUpdateForm input').focus();
 }
 async function submitPasswordUpdate(event){
@@ -447,16 +449,18 @@ function moduleCard(module,mode='quiz'){
   const bundled=module===generalKnowledge&&!isDeck;
   const title=esc(module.title);
   return `<article class="module module-card ${bundled?'featured-module':''}">
-    ${bundled?`<div class="module-preview"><img src="./cultura-general-portada.webp" width="376" height="531" alt=""></div>`:''}
+    ${bundled?`<div class="module-preview" aria-hidden="true">
+      <div class="editorial-cover"><span class="cover-title">Cultura<br>general</span><span class="cover-illustration"></span></div>
+    </div>`:''}
     <div class="module-content">
-      ${bundled?'':'<span class="app-icon module-symbol" aria-hidden="true">▤</span>'}
+      ${bundled?'':`<span class="app-icon module-symbol">${lineIcon(isDeck?'cards':'file')}</span>`}
       <h3>${title}</h3>
       <p>${isDeck?`${unlocked} de ${total} flashcards desbloqueadas`:esc(module.short)}</p>
       <div class="meta"><span>${total} ${isDeck?'tarjetas':'preguntas'}</span><span>${mastery}% de dominio</span></div>
       <div class="progress" role="progressbar" aria-label="${isDeck?'Tarjetas desbloqueadas':'Dominio'}" aria-valuenow="${progress}" aria-valuemin="0" aria-valuemax="100"><i style="width:${progress}%"></i></div>
       <div class="module-actions">
         <button class="secondary module-practice" type="button" data-${isDeck?'deck':'module'}="${esc(module.id)}" aria-label="${isDeck?'Estudiar':'Practicar'} ${title}">${isDeck?'Estudiar':'Practicar'}</button>
-        ${bundled?`<a class="ghost module-pdf" href="${generalKnowledge.materialUrl}" target="_blank" rel="noopener">Leer PDF <span aria-hidden="true">↗</span></a>`:''}
+        ${bundled?`<a class="ghost module-pdf" href="${generalKnowledge.materialUrl}" target="_blank" rel="noopener">Leer PDF ${lineIcon('external')}</a>`:''}
         ${!isDeck&&!bundled?`<button class="delete-module" type="button" data-delete-module="${esc(module.id)}">Eliminar PDF</button>`:''}
       </div>
     </div>
@@ -481,19 +485,19 @@ function renderDashboard(){
         <h2>Tu próxima sesión</h2>
         <p>${esc(nextTip)}</p>
         <div class="home-hero-actions">
-          <button type="button" class="secondary" data-study-now>Estudiar ahora <span aria-hidden="true">→</span></button>
+          <button type="button" class="secondary" data-study-now>Estudiar ahora ${lineIcon('arrow')}</button>
           <button type="button" class="home-hero-link" id="homeNext">${due?'Ver tarjetas pendientes':'Practicar '+esc(nextModule.title)}</button>
         </div>
       </div>
     </div>
     <div class="study-shortcuts" aria-label="Herramientas de estudio">
-      <button class="study-shortcut" id="directReview" type="button"><span class="app-icon" aria-hidden="true">↻</span><span><b>Repaso</b><small>${reviewCount?`${reviewCount} ${reviewCount===1?'concepto pendiente':'conceptos pendientes'}`:'Al día'}</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
-      <button class="study-shortcut" id="directExam" type="button"><span class="app-icon" aria-hidden="true">◷</span><span><b>Simulacro</b><small>Resultados al entregar</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
-      <button class="study-shortcut" id="directClasses" type="button"><span class="app-icon" aria-hidden="true">⊞</span><span><b>Clases</b><small>Entra con un código</small></span><span class="shortcut-arrow" aria-hidden="true">↗</span></button>
+      <button class="study-shortcut" id="directReview" type="button"><span class="app-icon">${lineIcon('repeat')}</span><span><b>Repaso</b><small>${reviewCount?`${reviewCount} ${reviewCount===1?'concepto pendiente':'conceptos pendientes'}`:'Al día'}</small></span><span class="shortcut-arrow">${lineIcon('arrow')}</span></button>
+      <button class="study-shortcut" id="directExam" type="button"><span class="app-icon">${lineIcon('clock')}</span><span><b>Simulacro</b><small>Resultados al entregar</small></span><span class="shortcut-arrow">${lineIcon('arrow')}</span></button>
+      <button class="study-shortcut" id="directClasses" type="button"><span class="app-icon">${lineIcon('people')}</span><span><b>Clases</b><small>Entra con un código</small></span><span class="shortcut-arrow">${lineIcon('arrow')}</span></button>
     </div>
     <div class="home-overview">
       <div>
-        <div class="section-head"><div><h2>Tu material</h2></div><button type="button" class="text-btn" data-all>Ver biblioteca <span aria-hidden="true">→</span></button></div>
+        <div class="section-head"><div><h2>Tu material</h2></div><button type="button" class="text-btn" data-all>Ver biblioteca ${lineIcon('arrow')}</button></div>
         ${moduleCard(generalKnowledge)}
       </div>
       <div>
@@ -600,7 +604,7 @@ function renderLibrary(){
   $('#library').innerHTML=`<div class="library-layout">
     <div class="section-head"><div><h2>Material inicial</h2></div></div>
     ${moduleCard(generalKnowledge)}
-    <div class="section-head library-personal"><div><h2>Mis PDFs</h2></div><button type="button" class="ghost compact-upload" data-upload><span aria-hidden="true">＋</span> Añadir PDF</button></div>
+    <div class="section-head library-personal"><div><h2>Mis PDFs</h2></div><button type="button" class="ghost compact-upload" data-upload>${lineIcon('plus')} Añadir PDF</button></div>
     ${personal.length?`<div class="modules">${personal.map(module=>moduleCard(module)).join('')}</div>`
       :'<p class="library-empty">Tus archivos aparecerán aquí cuando añadas un PDF.</p>'}
   </div>`;
@@ -1033,7 +1037,7 @@ function renderFlashcards(){
     :unlocked.length?'Puedes seguir practicando por tema o volver cuando haya tarjetas pendientes.'
     :'Cada sesión de práctica desbloquea tarjetas para reforzar lo aprendido.';
   $('#flashcards').innerHTML=`<div class="flashcards-overview">
-      <span class="app-icon" aria-hidden="true">◇</span>
+      <span class="app-icon">${lineIcon('cards')}</span>
       <div class="flashcards-overview-copy"><h2>${title}</h2><p>${help}</p></div>
       ${queue.length||!unlocked.length?`<button class="secondary" id="smartReview">${queue.length?'Comenzar repaso':'Abrir biblioteca'}</button>`:''}
     </div>
@@ -1061,7 +1065,7 @@ function renderCard(){
       <span class="card-face card-front">
         <span class="card-topic">${esc(module?.title||'Módulo')}</span>
         <strong class="card-prompt" id="studyCardQuestion">${esc(q.text)}</strong>
-        <span class="card-reveal">Mostrar respuesta <span aria-hidden="true">↻</span></span>
+        <span class="card-reveal">Mostrar respuesta ${lineIcon('repeat')}</span>
       </span>
       <span class="card-face card-back" id="studyCardAnswer" hidden>
         <span class="card-topic">Respuesta</span>
@@ -1112,14 +1116,60 @@ function renderMistakes(){
   show('mistakes','Repaso combinado','Quiz + flashcards');
   const queue=reviewQueue(),dueIds=new Set(dueCards().map(question=>question.id)),errorCount=studyItems().filter(q=>state.mistakes[q.id]>0).length;
   const cases=selectReviewCases(studyItems(),reviewEvidence(),state.mistakes,state.seenQuestions);
-  $('#mistakes').innerHTML=queue.length?`<div class="section-head"><div><h2>Plan de refuerzo</h2><p>${errorCount} errores activos · ${dueIds.size} tarjetas pendientes · ${cases.length} casos nuevos disponibles</p></div><div class="lesson-actions">${cases.length?'<button class="secondary" id="reviewCases">Practicar casos nuevos</button>':''}<button class="ghost" id="reviewAll">Repasar con tarjetas</button></div></div><div class="list">${queue.map(q=>{const count=state.mistakes[q.id]||0,module=moduleById(q.module);return `<div class="list-item"><span style="font-size:24px" aria-hidden="true">${count?'↻':'◇'}</span><div class="grow"><h3>${esc(q.text)}</h3><p>${esc(module?.title||'Módulo personal')} · ${difficultyLabel(q.difficulty)}</p></div><span class="pill">${count?`${count} ${count===1?'error':'errores'}`:'Repaso programado'}</span></div>`}).join('')}</div>`:`<div class="empty"><span class="big">🎯</span><h2>Todo al día</h2><p>No existen errores activos ni flashcards vencidas.</p></div>`;
+  const groups=new Map();
+  for(const question of queue){
+    if(!groups.has(question.module))groups.set(question.module,[]);
+    groups.get(question.module).push(question);
+  }
+  $('#mistakes').innerHTML=queue.length?`
+    <div class="section-head review-intro"><div><h2>Plan de refuerzo</h2><p>${errorCount} ${errorCount===1?'error activo':'errores activos'} · ${dueIds.size} ${dueIds.size===1?'tarjeta pendiente':'tarjetas pendientes'} · ${cases.length} ${cases.length===1?'caso nuevo':'casos nuevos'}</p></div>
+      <div class="lesson-actions">${cases.length?'<button class="secondary" id="reviewCases">Practicar casos nuevos</button>':''}<button class="${cases.length?'ghost':'secondary'}" id="reviewAll">Repasar con tarjetas</button></div>
+    </div>
+    ${[...groups].map(([id,items])=>`<section class="journal-group">
+      <h2>${esc(moduleById(id)?.title||'Módulo personal')}</h2>
+      <ul class="journal-list">${items.map(q=>{
+        const count=state.mistakes[q.id]||0;
+        return `<li class="journal-row">
+          <span class="app-icon ${count?'journal-review-icon':''}">${lineIcon(count?'repeat':'cards')}</span>
+          <div class="journal-copy"><h3>${esc(q.text)}</h3><p>${difficultyLabel(q.difficulty)}</p></div>
+          <span class="journal-status ${count?'needs-review':''}">${count?`${count} ${count===1?'error':'errores'}`:'Repaso programado'}</span>
+        </li>`;
+      }).join('')}</ul>
+    </section>`).join('')}`:
+    `<div class="empty editorial-empty"><span class="app-icon">${lineIcon('check')}</span><h2>Todo al día</h2><p>Cuando haya errores o tarjetas pendientes, podrás repasarlos aquí.</p></div>`;
   if(cases.length)$('#reviewCases').onclick=()=>openReviewCases();
   if(queue.length)$('#reviewAll').onclick=()=>startCards(queue);
 }
 function renderHistory(){
   show('history','Historial','Tu recorrido de aprendizaje');
   const summary=stats(),average=summary.attempts?Math.round(state.attempts.reduce((sum,item)=>sum+(item.total?item.correct/item.total*100:0),0)/summary.attempts):0,totalPoints=state.attempts.reduce((sum,item)=>sum+(Number(item.score)||0),0);
-  $('#history').innerHTML=state.attempts.length?`<div class="history-summary"><div><span>Promedio por sesión</span><strong>${average}%</strong></div><div><span>Preguntas respondidas</span><strong>${summary.total}</strong></div><div><span>Puntos acumulados</span><strong>${totalPoints}</strong></div></div><div class="section-head"><div><h2>Sesiones recientes</h2><p>${authUser?'Las 50 más recientes están vinculadas a tu cuenta':'Las 50 más recientes se guardan en este dispositivo'}</p></div></div><div class="list">${state.attempts.map(attempt=>{const module=attempt.module==='all'?'Quiz combinado':moduleById(attempt.module)?.title||'Módulo eliminado';return `<div class="list-item"><span style="font-size:25px" aria-hidden="true">${attempt.correct/attempt.total>=.8?'🏆':'📚'}</span><div class="grow"><h3>${esc(module)}</h3><p>${new Date(attempt.date).toLocaleString('es-MX',{dateStyle:'medium',timeStyle:'short'})} · ${modeLabel(attempt.mode)} · ${difficultyLabel(attempt.difficulty)} · 🔥 ${attempt.bestStreak||0}</p></div><span class="pill">${attempt.correct}/${attempt.total}</span><b>${attempt.score} pts</b></div>`}).join('')}</div>`:`<div class="empty"><span class="big">◷</span><h2>Aquí aparecerá tu historial</h2><p>Completa una sesión para comenzar a medir tu avance.</p></div>`;
+  const byDay=new Map();
+  for(const attempt of state.attempts){
+    const day=localStudyDate(attempt.date);
+    if(!byDay.has(day))byDay.set(day,[]);
+    byDay.get(day).push(attempt);
+  }
+  const dayLabel=new Intl.DateTimeFormat('es-MX',{dateStyle:'full'});
+  const timeLabel=new Intl.DateTimeFormat('es-MX',{timeStyle:'short'});
+  const today=localStudyDate();
+  $('#history').innerHTML=state.attempts.length?`
+    <div class="history-summary journal-summary"><div><span>Promedio por sesión</span><strong>${average}%</strong></div><div><span>Preguntas respondidas</span><strong>${summary.total}</strong></div><div><span>Puntos acumulados</span><strong>${totalPoints}</strong></div></div>
+    <div class="section-head"><div><h2>Sesiones recientes</h2><p>${authUser?'Las 50 más recientes están vinculadas a tu cuenta':'Las 50 más recientes se guardan en este dispositivo'}</p></div></div>
+    <div class="history-timeline">${[...byDay].map(([day,attempts])=>`<section class="journal-group">
+      <h2>${day?`<time datetime="${day}">${day===today?'Hoy · ':''}${dayLabel.format(new Date(day+'T12:00:00'))}</time>`:'Fecha sin registro'}</h2>
+      <ol class="journal-list">${attempts.map(attempt=>{
+        const module=attempt.module==='all'?'Quiz combinado':moduleById(attempt.module)?.title||'Módulo eliminado';
+        const date=new Date(attempt.date);
+        const strong=attempt.total>0&&attempt.correct/attempt.total>=.8;
+        return `<li class="journal-row">
+          <span class="app-icon">${lineIcon(strong?'check':'book')}</span>
+          <div class="journal-copy"><h3>${esc(module)}</h3><p>
+            ${day&&Number.isFinite(date.getTime())?`<time datetime="${date.toISOString()}">${timeLabel.format(date)}</time> · `:''}${modeLabel(attempt.mode)} · ${difficultyLabel(attempt.difficulty)} · Racha ${attempt.bestStreak||0}</p></div>
+          <div class="journal-score ${strong?'strong':''}"><strong>${attempt.correct}/${attempt.total}</strong><small>${Number(attempt.score)||0} pts</small></div>
+        </li>`;
+      }).join('')}</ol>
+    </section>`).join('')}</div>`:
+    `<div class="empty editorial-empty"><span class="app-icon">${lineIcon('clock')}</span><h2>Aquí aparecerá tu historial</h2><p>Completa una sesión para comenzar a medir tu avance.</p></div>`;
 }
 
 async function upload(files){

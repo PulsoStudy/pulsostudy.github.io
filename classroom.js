@@ -4,7 +4,7 @@ const knownMessages = new Set([
   'Ya hay un reto abierto', 'El reto ya cerró', 'La entrega no coincide con las preguntas'
 ]);
 
-export function createClassroom({element, account, userId, topics, makeItems, onResult, escape}) {
+export function createClassroom({element, account, userId, topics, makeItems, onResult, escape, icon = () => ''}) {
   let revision = 0, roomId = null, timer, busy = false, draft = null;
   const topicTitle = id => topics.find(topic => topic.id === id)?.title || 'Tema de estudio';
   const query = selector => element.querySelector(selector);
@@ -65,16 +65,19 @@ export function createClassroom({element, account, userId, topics, makeItems, on
 
   function open() {
     leave();
-    header(`<div class="class-panel"><h2>Mis clases</h2><div data-class-list>Cargando clases…</div>
-      <button type="button" class="ghost" data-class-refresh>Actualizar</button></div>
-      <div class="class-actions">
+    header(`<div class="class-panel class-overview">
+      <div class="class-heading"><span class="app-icon">${icon('people')}</span><h2>Mis clases</h2>
+        <button type="button" class="ghost" data-class-refresh>Actualizar</button></div>
+      <div data-class-list role="status">Cargando clases…</div>
+    </div>
+      <div class="class-actions class-hub">
         <form class="class-panel" data-class-join><h2>Unirme a una clase</h2>
           <label>Código de clase <input name="code" maxlength="24" autocomplete="off" autocapitalize="characters" required></label>
-          <button class="primary">Unirme</button>
+          <button class="secondary">Unirme</button>
         </form>
         <form class="class-panel" data-class-create><h2>Crear una clase</h2>
           <label>Nombre de la clase <input name="title" minlength="3" maxlength="80" required></label>
-          <button class="secondary">Crear clase</button>
+          <button class="ghost">Crear clase</button>
         </form>
       </div>`);
     query('[data-class-refresh]').onclick = open;
@@ -91,7 +94,9 @@ export function createClassroom({element, account, userId, topics, makeItems, on
       if (!current()) return;
       query('[data-class-list]').innerHTML = rooms.length
         ? `<ul class="class-list">${rooms.map(room =>
-          `<li><button type="button" class="ghost" data-class-room="${escape(room.id)}">${escape(room.title)} <small>${room.host?'Anfitrión':'Estudiante'}</small></button></li>`).join('')}</ul>`
+          `<li><button type="button" class="class-room-link" data-class-room="${escape(room.id)}">
+            <span class="app-icon">${icon('people')}</span><b>${escape(room.title)}</b><small>${room.host?'Anfitrión':'Estudiante'}</small>${icon('arrow')}
+          </button></li>`).join('')}</ul>`
         : '<p>Todavía no tienes clases. Crea una o usa el código que te compartieron.</p>';
       element.querySelectorAll('[data-class-room]').forEach(button => {
         button.onclick = () => showRoom(button.dataset.classRoom);
@@ -178,7 +183,9 @@ export function createClassroom({element, account, userId, topics, makeItems, on
     header(`<div class="class-toolbar">
       <button type="button" class="ghost" data-class-back>Volver a mis clases</button>
       <button type="button" class="ghost" data-class-refresh>Actualizar</button>
-    </div><h2>${escape(snapshot.title)}</h2>${snapshot.host?hostTools(snapshot):studentTools(challenge)}`);
+    </div><div class="class-heading"><span class="app-icon">${icon('people')}</span>
+      <h2>${escape(snapshot.title)}</h2><small>${snapshot.host?'Anfitrión':'Estudiante'}</small>
+    </div>${snapshot.host?hostTools(snapshot):studentTools(challenge)}`);
     query('[data-class-back]').onclick = open;
     query('[data-class-refresh]').onclick = () => loadRoom();
     if (snapshot.host) bindHost(snapshot);

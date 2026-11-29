@@ -166,7 +166,9 @@ const [indexHtml,appSource,themeCss]=await Promise.all([
   readFile(new URL('./enhancements.css',import.meta.url),'utf8')
 ]);
 assert.match(indexHtml,/data-theme="forest"/);
-assert.match(indexHtml,/app\.js\?v=20/);
+assert.match(indexHtml,/app\.js\?v=21/);
+assert.match(indexHtml,/editorial-fonts\.css\?v=21/);
+assert.match(appSource,/class="history-timeline"/);
 assert.equal((indexHtml.match(/data-theme-choice=/g)||[]).length,4);
 assert.match(indexHtml,/id="accountOverlay"/);
 assert.match(appSource,/const authRequired=true/);
@@ -195,6 +197,9 @@ assert.ok(contrastRatio('#f1f5ee','#142820')>=7);
 assert.ok(contrastRatio('#acbfb4','#142820')>=4.5);
 assert.ok(contrastRatio('#6edbb0','#0b251a')>=4.5);
 assert.ok(contrastRatio('#1b704f','#f2f7f0')>=4.5);
+const editorialFonts=await readFile(new URL('./editorial-fonts.css',import.meta.url),'utf8');
+assert.match(editorialFonts,/font-family: 'Source Serif 4'/);
+assert.match(editorialFonts,/font-family: 'Inter'/);
 console.log('✓ Tema Bosque configurable, contraste AA/AAA, migración local y deduplicación de PDFs presentes');
 
 const weeklySource=activityFromProgress([
