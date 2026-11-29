@@ -438,7 +438,9 @@ html[data-contrast="light"] .switch::after { transform: translateX(16px); backgr
 .flashcards-overview h2 { margin: 0; font-size: clamp(20px,2.3vw,27px); }
 .flashcards-overview p { color: var(--muted); line-height: 1.45; margin: 6px 0 0; }
 .card-session { max-width: 780px; margin: auto; }
-.card-session .quiz-top { display: grid; grid-template-columns: auto minmax(0,1fr); }
+.card-session .card-toolbar { display: grid; grid-template-columns: auto minmax(0,1fr) auto; gap: 10px; }
+.card-toolbar #closeCards { min-width: 44px; min-height: 44px; padding: 0; font-size: 22px; line-height: 1; }
+.card-side { border: 1px solid var(--border); border-radius: 9px; color: var(--muted); padding: 6px 8px; font-size: 12px; }
 .study-card {
   display: block;
   width: 100%;
@@ -466,6 +468,10 @@ html[data-contrast="light"] .switch::after { transform: translateX(16px); backgr
 .card-prompt { font-size: clamp(20px,3vw,31px); line-height: 1.34; max-width: 620px; white-space: pre-line; }
 .card-face .card-explanation { color: var(--muted); line-height: 1.55; max-width: 590px; }
 .card-face .card-reveal { color: var(--muted); font-size: 13px; margin-top: 5px; }
+.card-source { margin-top: 6px; }
+.card-source .reference-button { min-height: 44px; }
+.cards-dock:not(.is-revealed) { display: none; }
+.cards-dock #revealDock { display: none; }
 .rating { margin-top: 15px; animation: cardReveal .2s ease-out; }
 .rating > p { color: var(--muted); margin: 0 0 8px; }
 .rating > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px; }
@@ -473,6 +479,13 @@ html[data-contrast="light"] .switch::after { transform: translateX(16px); backgr
 .rating button:hover { border-color: var(--accent); transform: translateY(-2px); }
 .rating small { display: block; color: var(--muted); margin-top: 2px; }
 .rating button[data-rate="again"] { color: var(--review-ink); }
+.card-recap > .app-icon { margin-bottom: 9px; }
+.card-recap-note { margin: 9px 0 14px; color: var(--muted); line-height: 1.5; }
+.card-recap-counts { display: flex; flex-wrap: wrap; gap: 9px 22px; padding: 12px 0; margin: 10px 0 14px; border-block: 1px solid var(--border); }
+.card-recap-counts > div { display: flex; gap: 8px; align-items: baseline; }
+.card-recap-counts dt { color: var(--muted); }
+.card-recap-counts dd { margin: 0; font-weight: 800; font-variant-numeric: tabular-nums; }
+.card-recap-counts > div:last-child dd { color: var(--review-ink); }
 
 .history-summary {
   display: grid;
@@ -1272,8 +1285,31 @@ body.account-required .account-dialog:has(.auth-visual) {
   .flashcards-overview { flex-wrap: wrap; gap: 9px; }
   .flashcards-overview-copy { flex: 1 1 75%; }
   .flashcards-overview button { margin-top: 4px; }
-  .rating { position: sticky; bottom: calc(62px + env(safe-area-inset-bottom)); z-index: 2; padding: 10px; border: 1px solid var(--border); border-radius: 13px; background: var(--panel); }
+  #workspace:has(#flashcards.active .card-session) > header { margin-bottom: 12px; }
+  .card-session .card-toolbar {
+    position: sticky;
+    top: env(safe-area-inset-top);
+    z-index: 4;
+    gap: 8px;
+    margin: 0 0 9px;
+    padding: 6px 8px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--panel);
+  }
+  .card-side { font-size: 11px; }
+  .card-session .study-card { margin-top: 0; scroll-margin-top: calc(66px + env(safe-area-inset-top)); }
+  .card-session .card-face { min-height: 245px; text-align: left; place-content: center stretch; gap: 10px; padding: 18px; }
+  .card-session .card-prompt { font-size: clamp(19px,5.8vw,24px); }
+  .card-session .card-front .card-reveal { display: none; }
+  .card-session .card-face .card-explanation { font-size: 14px; }
+  #flashcards.active .cards-dock { display: block; }
+  .cards-dock #revealDock { display: block; min-height: 49px; width: 100%; }
+  .cards-dock .rating { margin: 0; }
+  .rating > p { font-size: 12px; margin-bottom: 6px; }
   .rating > div { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #workspace:has(#flashcards.active .cards-dock) { padding-bottom: calc(145px + env(safe-area-inset-bottom)); }
+  #workspace:has(#flashcards.active .cards-dock.is-revealed) { padding-bottom: calc(216px + env(safe-area-inset-bottom)); }
   .result-overview { grid-template-columns: 1fr; }
   .result-percent { display: flex; gap: 8px; align-items: baseline; }
   .question-card h2 { font-size: 18px; line-height: 1.4; }
@@ -1331,7 +1367,7 @@ body.account-required .account-dialog:has(.auth-visual) {
   .quiz-shell .explain.show { padding: 12px 10px; scroll-margin-top: calc(107px + env(safe-area-inset-top)); }
   .quiz-shell .answer-feedback { gap: 7px; }
   #workspace:has(#quiz.active .quiz-dock:not([hidden])) { padding-bottom: calc(160px + env(safe-area-inset-bottom)); }
-  #quiz.active .quiz-dock {
+  #quiz.active .quiz-dock, #flashcards.active .cards-dock {
     position: fixed;
     z-index: 8;
     inset-inline: 0;
