@@ -2,11 +2,12 @@ import {seedModules,seedQuestions} from './data.js?v=13';
 import {buildAdaptiveQuestionSet,buildQuestionSet,calculateMastery,describeQuestionMix,scheduleCard,updateStreak} from './quiz-engine.js?v=17';
 import {generatePageBackedQuestions,reconstructPageText,upgradeCustomModule} from './pdf-question-generator.js?v=17';
 import {cloudConfig,cloudEnabled} from './cloud-config.js?v=15';
-import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js?v=17';
+import {authErrorKind,createAccountService,describeAuthError,mergeProgress,normalizeDisplayName} from './auth-service.js?v=20';
 import {studyCases} from './study-cases.js?v=17';
 import {examPool,makeStudyPlan,scoreExam,selectExamQuestions,selectReviewCases} from './study-engine.js?v=18';
 import {createClassroom} from './classroom.js?v=17';
 import {generalKnowledge,generalQuestions} from './general-knowledge.js?v=18';
+import {activityFromProgress,localStudyDate,mergeStudyActivity,studyWeek} from './study-activity.js?v=20';
 
 const $=selector=>document.querySelector(selector);
 const $$=selector=>[...document.querySelectorAll(selector)];
@@ -23,14 +24,17 @@ let cloudProgressReady=false,cloudSyncQueue=Promise.resolve(),progressRevision=0
 function normalizeState(stored={}){
   const storedSettings=safeObject(stored.settings);
   const settings={...defaults.settings,...storedSettings,themeVersion};
+  const attempts=safeArray(stored.attempts).filter(item=>item&&Number.isFinite(Number(item.total)));
+  const cardProgress=safeObject(stored.cardProgress);
   if(Number(storedSettings.themeVersion||0)<themeVersion&&settings.theme==='focus')settings.theme='forest';
   return {
     ...defaults,
     ...safeObject(stored),
-    attempts:safeArray(stored.attempts).filter(item=>item&&Number.isFinite(Number(item.total))),
+    attempts,
     mistakes:safeObject(stored.mistakes),
     moduleStats:safeObject(stored.moduleStats),
-    cardProgress:safeObject(stored.cardProgress),
+    cardProgress,
+    studyActivity:mergeStudyActivity(stored.studyActivity,activityFromProgress(attempts,cardProgress)),
     reviewUpdatedAt:safeObject(stored.reviewUpdatedAt),
     seenQuestions:[...new Set(safeArray(stored.seenQuestions))],
     completedModules:[...new Set(safeArray(stored.completedModules))],
@@ -147,6 +151,27 @@ function show(name,title,eyebrow='Tu espacio de estudio'){
   window.scrollTo({top:0,behavior:'smooth'});
 }
 function stats(){const total=state.attempts.reduce((sum,item)=>sum+item.total,0),correct=state.attempts.reduce((sum,item)=>sum+item.correct,0);return{attempts:state.attempts.length,total,accuracy:total?Math.round(correct/total*100):0}}
+function markStudyDay(kind){
+  state.studyActivity=mergeStudyActivity(state.studyActivity,{[kind]:[localStudyDate()]});
+}
+function weeklyActivity(){
+  const days=studyWeek(state.studyActivity);
+  const shortDay=new Intl.DateTimeFormat('es-MX',{weekday:'short'});
+  const fullDate=new Intl.DateTimeFormat('es-MX',{weekday:'long',month:'long',day:'numeric'});
+  return `<section class="week-activity" aria-labelledby="studyWeekTitle">
+    <h2 id="studyWeekTitle">Últimos 7 días</h2>
+    <ol class="week-grid">${days.map(item=>{
+      const activity=[item.practice?'Práctica':'',item.review?'Repaso':''].filter(Boolean).join(' y ')||'Sin actividad';
+      return `<li${item.today?' class="week-today"':''}>
+        <span class="sr-only">${fullDate.format(item.date)}${item.today?' (hoy)':''}. ${activity}.</span>
+        <span aria-hidden="true">${shortDay.format(item.date).replace(/\.$/,'')}</span>
+        <span class="week-marks" aria-hidden="true"><i class="week-practice${item.practice?' marked':''}"></i><i class="week-review${item.review?' marked':''}"></i></span>
+      </li>`;
+    }).join('')}</ol>
+    <div class="week-legend"><span><i class="week-practice marked" aria-hidden="true"></i>Práctica</span><span><i class="week-review marked" aria-hidden="true"></i>Repaso</span></div>
+    ${days.some(day=>day.practice||day.review)?'':'<p class="week-empty">Tu actividad aparecerá aquí después de estudiar.</p>'}
+  </section>`;
+}
 function moduleProgress(id){const item=state.moduleStats[id],pool=studyItems().filter(question=>question.module===id),seen=pool.filter(question=>state.seenQuestions.includes(question.id)).length;return calculateMastery({correct:item?.correct||0,total:item?.total||0,seen,target:Math.min(40,pool.length)})}
 function isUnlocked(question){return state.seenQuestions.includes(question.id)||state.completedModules.includes(question.module)||Boolean(state.mistakes[question.id])}
 function unlockedCards(){return studyItems().filter(question=>studyCases.includes(question)
@@ -479,6 +504,7 @@ function renderDashboard(){
           <div><dt>Tarjetas desbloqueadas</dt><dd>${unlockedCards().length}</dd></div>
           <div><dt>Sesiones completadas</dt><dd>${summary.attempts}</dd></div>
         </dl>
+        ${weeklyActivity()}
       </div>
     </div>`;
   bindModuleCards();
@@ -846,8 +872,9 @@ function recordClassResult(result){
     state.moduleStats[result.topic].total+=answered;
     state.moduleStats[result.topic].correct+=correct;
     state.attempts.unshift({id:`class:${result.id}`,date:new Date().toISOString(),module:result.topic,mode:'class',
-      difficulty:'exam',correct,total:result.count,score:correct*100,bestStreak,missedIds});
+      difficulty:'exam',answered,correct,total:result.count,score:correct*100,bestStreak,missedIds});
     state.attempts=state.attempts.slice(0,50);
+    markStudyDay('practice');
   }
   save();updateChrome();
 }
@@ -905,6 +932,9 @@ function finishQuiz(){
   }
   const correct=session.answers.filter(item=>item.correct).length;
   const total=session.questions.length;
+  const answered=session.answers.filter(item=>Number.isInteger(item.selected)).length;
+  const unmarked=total-answered;
+  const errors=answered-correct;
   const percent=Math.round(correct/total*100),byModule={};
   session.answers.forEach(answer=>{
     byModule[answer.module]??={correct:0,total:0};
@@ -919,15 +949,14 @@ function finishQuiz(){
     const seenCount=allIds.filter(qid=>state.seenQuestions.includes(qid)).length;
     if(allIds.length&&session.module===id&&seenCount>=Math.min(40,allIds.length)&&!state.completedModules.includes(id))state.completedModules.push(id);
   });
-  const missedIds=session.answers.filter(item=>!item.correct).map(item=>item.id);
+  const missedIds=session.answers.filter(item=>!item.correct&&Number.isInteger(item.selected)).map(item=>item.id);
   state.attempts.unshift({id:crypto.randomUUID(),date:new Date().toISOString(),module:session.module,mode:session.mode,
-    difficulty:session.difficulty,correct,total,score:session.score,bestStreak:session.maxStreak,mix:session.mix,missedIds});
+    difficulty:session.difficulty,answered,correct,total,score:session.score,bestStreak:session.maxStreak,mix:session.mix,missedIds});
   state.attempts=state.attempts.slice(0,50);
+  if(answered)markStudyDay(session.mode==='review'?'review':'practice');
   save();updateChrome();
   if(session.inPlan){advancePlan({items:total,answered:total,correct});return}
   show('result',exam?'Resultado del simulacro':'Sesión completada','Tus resultados');
-  const mix=session.mix;
-  const unmarked=exam?session.answers.filter(item=>!Number.isInteger(item.selected)).length:0;
   const detail=exam?session.questions.map((q,i)=>{
     const answer=session.answers[i];
     const status=answer.correct?'Correcta':Number.isInteger(answer.selected)?'Incorrecta':'Sin responder';
@@ -935,17 +964,43 @@ function finishQuiz(){
       <div><p><b>Tu respuesta:</b> ${esc(q.options[answer.selected]||'Sin responder')}</p>
       ${evidenceDetails(q)}${sourceButton(q).replace('data-source',`data-exam-source="${i}"`)}</div></details>`;
   }).join(''):'';
+  const missed=new Set(missedIds);
+  const concepts=new Map();
+  for(const question of session.questions.filter(q=>missed.has(q.id))){
+    const key=`${question.module}:${question.concept||question.id}`;
+    if(!concepts.has(key))concepts.set(key,question);
+  }
+  const reviewPreview=errors?`<details class="result-review-preview">
+    <summary>Ver conceptos para reforzar</summary>
+    <ul>${[...concepts.values()].map(q=>`<li><b>${esc((q.module===generalKnowledge.id&&q.concept)||moduleById(q.module)?.title||'Módulo personal')}</b><span>${esc(q.text)}</span></li>`).join('')}</ul>
+  </details>`:'';
+  const totals=[
+    ['correct',correct,correct===1?'correcta':'correctas'],['review',errors,'para repasar'],['unmarked',unmarked,'sin responder']
+  ];
+  const mixLabels={easy:['fácil','fáciles'],medium:['media','medias'],hard:['difícil','difíciles'],exam:['de examen','de examen']};
+  const retry=exam?'Nuevo simulacro':session.mode==='review'?'Volver al repaso':'Intentar de nuevo';
   $('#result').innerHTML=`
-    <div class="result-card">
-      <h2>${exam?'Tu calificación':percent>=80?'Tu dominio sigue creciendo':'Sigue practicando'}</h2>
-      <div class="result-ring" style="--pct:${percent}%"><strong>${percent}%</strong></div>
-      <p>Acertaste <b>${correct} de ${total}</b>.${exam?'':` Obtuviste ${session.score} puntos con una racha de ${session.maxStreak}.`}${unmarked?` ${unmarked} sin responder.`:''}</p>
-      ${exam?'':`<div class="session-summary"><span>${mix.easy} fáciles</span><span>${mix.medium} medias</span><span>${mix.hard} difíciles</span><span>${mix.exam} examen</span></div>`}
-      <div class="result-actions">
-        <button class="secondary" id="again">${exam?'Nuevo simulacro':'Intentar de nuevo'}</button>
-        ${missedIds.length?'<button class="ghost" id="reviewMissed">Repasar errores</button>':''}
-        <button class="ghost" id="goCards">Ver flashcards</button><button class="ghost" id="home">Ir al inicio</button>
+    <div class="study-result">
+      <p class="result-context">${esc(session.module==='all'?'Sesión combinada':moduleById(session.module)?.title||'Módulo personal')} · ${modeLabel(session.mode)}</p>
+      <h2>${exam?'Tu calificación':'Así te fue'}</h2>
+      <div class="result-overview">
+        <div class="result-percent"><strong>${percent}%</strong><span>de aciertos</span></div>
+        <div class="result-breakdown">
+          <div class="result-meter" role="img" aria-label="${correct} ${correct===1?'acierto':'aciertos'} de ${total} ${total===1?'pregunta':'preguntas'}, ${errors} ${errors===1?'error':'errores'} y ${unmarked} sin responder">
+            ${totals.filter(([,count])=>count).map(([key,count])=>`<i class="result-mark ${key}" style="flex:${count}"></i>`).join('')}
+          </div>
+          <ul class="result-counts">${totals.filter(([key,count])=>key!=='unmarked'||count).map(([key,count,label])=>`<li><i class="result-mark ${key}" aria-hidden="true"></i> ${count} ${label}</li>`).join('')}</ul>
+        </div>
       </div>
+      ${exam?'':`<p class="result-session-stats">${session.score} puntos · Mejor racha de la sesión ${session.maxStreak}</p>`}
+      <div class="study-result-actions">
+        ${errors?`<button class="secondary" id="reviewMissed">Repasar ${errors} ${errors===1?'error':'errores'}</button>`:''}
+        <button class="${errors||!exam?'ghost':'secondary'}" id="again">${retry}</button>
+        <button class="${!errors&&!exam?'secondary':'ghost'}" id="goCards">Ver flashcards</button>
+        <button class="ghost" id="home">Ir al inicio</button>
+      </div>
+      ${reviewPreview}
+      ${exam?'':`<div class="session-summary">${Object.entries(session.mix).filter(([,count])=>count).map(([level,count])=>`<span>${count} ${mixLabels[level][count===1?0:1]}</span>`).join('')}</div>`}
     </div>
     ${detail?`<div class="exam-results"><h2>Revisión por pregunta</h2>${detail}</div>`:''}`;
   $('#again').onclick=exam?()=>openExamSetup(session.module):session.mode==='review'?renderMistakes:startQuiz;
@@ -970,23 +1025,82 @@ function openReviewCases(ids){
   }else renderMistakes();
 }
 function renderFlashcards(){
-  show('flashcards','Flashcards','Aprendizaje continuo');const unlocked=unlockedCards(),queue=reviewQueue();
+  show('flashcards','Flashcards','Aprendizaje continuo');
+  const unlocked=unlockedCards(),queue=reviewQueue();
   const decks=[...modules(),...seedModules.filter(module=>unlocked.some(q=>q.module===module.id))];
-  $('#flashcards').innerHTML=`<div class="learning-hero"><div><span class="tag">REPASO INTELIGENTE</span><h2>${unlocked.length?(queue.length?`${queue.length} tarjetas listas para hoy`:'Repaso diario completado'):'Tus flashcards se desbloquean al estudiar'}</h2><p>Los quizzes y las flashcards comparten el mismo calendario. No existe límite de tarjetas: el sistema crece con cada módulo y prioriza lo que más te cuesta.</p><button class="primary" id="smartReview" ${queue.length?'':'disabled'}>${queue.length?'Comenzar repaso':unlocked.length?'Vuelve después':'Haz un quiz primero'}</button></div><div class="learning-score"><strong>${learningScore()}%</strong><span>memoria consolidada</span></div></div><div class="section-head"><div><h2>Mazos por tema</h2><p>${unlocked.length} de ${studyItems().length} tarjetas desbloqueadas · sin límite diario</p></div></div><div class="modules">${decks.map(module=>moduleCard(module,'cards')).join('')}</div>`;
-  if(queue.length)$('#smartReview').onclick=()=>startCards(queue);$$('[data-deck]').forEach(button=>button.onclick=()=>{const cards=unlocked.filter(q=>q.module===button.dataset.deck);cards.length?startCards(cards):toast('Responde preguntas de este tema para desbloquear sus flashcards.')});
+  const title=queue.length?`${queue.length} ${queue.length===1?'tarjeta por repasar':'tarjetas por repasar'}`:unlocked.length?'Estás al día':'Empieza con tu primer quiz';
+  const help=queue.length?'Refuerza los conceptos difíciles y las tarjetas que ya toca repasar.'
+    :unlocked.length?'Puedes seguir practicando por tema o volver cuando haya tarjetas pendientes.'
+    :'Cada sesión de práctica desbloquea tarjetas para reforzar lo aprendido.';
+  $('#flashcards').innerHTML=`<div class="flashcards-overview">
+      <span class="app-icon" aria-hidden="true">◇</span>
+      <div class="flashcards-overview-copy"><h2>${title}</h2><p>${help}</p></div>
+      ${queue.length||!unlocked.length?`<button class="secondary" id="smartReview">${queue.length?'Comenzar repaso':'Abrir biblioteca'}</button>`:''}
+    </div>
+    <div class="section-head"><div><h2>Mazos por tema</h2><p>${unlocked.length} ${unlocked.length===1?'tarjeta desbloqueada':'tarjetas desbloqueadas'}</p></div></div>
+    <div class="modules">${decks.map(module=>moduleCard(module,'cards')).join('')}</div>`;
+  if($('#smartReview'))$('#smartReview').onclick=queue.length?()=>startCards(queue):renderLibrary;
+  $$('[data-deck]').forEach(button=>button.onclick=()=>{
+    const cards=unlocked.filter(q=>q.module===button.dataset.deck);
+    if(cards.length)startCards(cards);
+    else toast('Responde preguntas de este tema para desbloquear sus flashcards.');
+  });
 }
 function startCards(cards,inPlan=false){const unique=[...new Map((cards||[]).filter(Boolean).map(card=>[card.id,card])).values()];if(!unique.length){toast('No hay tarjetas pendientes en este momento.');return}cardSession={cards:shuffle(unique),index:0,revealed:false,inPlan};show('flashcards','Sesión de flashcards',inPlan?`Plan de hoy · ${activePlan.index+1}/${activePlan.steps.length}`:'Repetición espaciada');renderCard()}
 function renderCard(){
   const q=cardSession.cards[cardSession.index],module=moduleById(q.module),progress=Math.round((cardSession.index+1)/cardSession.cards.length*100);
-  $('#flashcards').innerHTML=`<div class="card-session"><div class="quiz-top"><button class="ghost" id="closeCards" aria-label="Cerrar flashcards">×</button><div class="quiz-progress" role="progressbar" aria-label="Progreso de flashcards" aria-valuemin="1" aria-valuemax="${cardSession.cards.length}" aria-valuenow="${cardSession.index+1}"><i style="width:${progress}%"></i></div><span>${cardSession.index+1} / ${cardSession.cards.length}</span></div><button class="study-card" id="flipCard" aria-label="Voltear tarjeta" aria-pressed="false"><div class="card-face card-front"><span>${esc(module?.title||'Módulo')}</span><h2>${esc(q.text)}</h2><small>Toca o presiona Espacio para ver la respuesta</small></div><div class="card-face card-back"><span>RESPUESTA</span><h2>${esc(q.options[q.answer])}</h2><p>${esc(q.explanation)}</p></div></button><div class="rating" id="rating" hidden><p>¿Qué tan bien la recordaste? · usa 1–4</p><div><button data-rate="again">Otra vez<small>1 min</small></button><button data-rate="hard">Difícil<small>1 día</small></button><button data-rate="good">Bien<small>3+ días</small></button><button data-rate="easy">Fácil<small>7+ días</small></button></div></div></div>`;
-  $('#flipCard').onclick=()=>{cardSession.revealed=!cardSession.revealed;$('#flipCard').classList.toggle('flipped',cardSession.revealed);$('#flipCard').setAttribute('aria-pressed',String(cardSession.revealed));$('#rating').hidden=!cardSession.revealed};$('#closeCards').onclick=()=>{if(cardSession.inPlan){if(confirm('¿Salir del plan? Las tarjetas calificadas ya se guardaron.'))home()}else renderFlashcards()};$$('[data-rate]').forEach(button=>button.onclick=()=>rateCard(q,button.dataset.rate));
+  const ratings=[['again','Otra vez'],['hard','Difícil'],['good','Bien'],['easy','Fácil']];
+  $('#flashcards').innerHTML=`<div class="card-session">
+    <div class="quiz-top">
+      <button type="button" class="ghost" id="closeCards" aria-label="Cerrar flashcards">×</button>
+      <div class="question-progress"><span>Tarjeta <b>${cardSession.index+1}</b> de ${cardSession.cards.length}</span>
+        <div class="quiz-progress" role="progressbar" aria-label="Progreso de flashcards" aria-valuemin="1" aria-valuemax="${cardSession.cards.length}" aria-valuenow="${cardSession.index+1}"><i style="width:${progress}%"></i></div>
+      </div>
+    </div>
+    <button type="button" class="study-card" id="flipCard" aria-label="Mostrar respuesta" aria-describedby="studyCardQuestion" aria-expanded="false" aria-controls="studyCardAnswer">
+      <span class="card-face card-front">
+        <span class="card-topic">${esc(module?.title||'Módulo')}</span>
+        <strong class="card-prompt" id="studyCardQuestion">${esc(q.text)}</strong>
+        <span class="card-reveal">Mostrar respuesta <span aria-hidden="true">↻</span></span>
+      </span>
+      <span class="card-face card-back" id="studyCardAnswer" hidden>
+        <span class="card-topic">Respuesta</span>
+        <strong class="card-prompt" id="studyCardSolution">${esc(q.options[q.answer])}</strong>
+        <span class="card-explanation" id="studyCardExplanation">${esc(q.explanation)}</span>
+        <span class="card-reveal">Volver a la pregunta</span>
+      </span>
+    </button>
+    <div class="rating" id="rating" hidden>
+      <p id="ratingTitle">¿Qué tan bien la recordaste?</p>
+      <div role="group" aria-labelledby="ratingTitle">${ratings.map(([rate,label],index)=>{
+        const {interval}=scheduleCard(state.cardProgress[q.id],rate);
+        return `<button type="button" data-rate="${rate}" aria-keyshortcuts="${index+1}">${label}<small>${rate==='again'?'En 1 min':interval===1?'En 1 día':`En ${interval} días`}</small></button>`;
+      }).join('')}</div>
+    </div>
+  </div>`;
+  const flip=$('#flipCard'),front=$('.card-front'),back=$('#studyCardAnswer');
+  flip.onclick=()=>{
+    const visible=cardSession.revealed=!cardSession.revealed;
+    front.hidden=visible;
+    back.hidden=!visible;
+    flip.setAttribute('aria-expanded',String(visible));
+    flip.setAttribute('aria-label',visible?'Volver a la pregunta':'Mostrar respuesta');
+    flip.setAttribute('aria-describedby',visible?'studyCardSolution studyCardExplanation':'studyCardQuestion');
+    $('#rating').hidden=!visible;
+  };
+  $('#closeCards').onclick=()=>{if(cardSession.inPlan){if(confirm('¿Salir del plan? Las tarjetas calificadas ya se guardaron.'))home()}else renderFlashcards()};
+  $$('[data-rate]').forEach(button=>button.onclick=()=>rateCard(q,button.dataset.rate));
+  flip.focus({preventScroll:true});
 }
 function rateCard(q,rating){
+  if(!cardSession.revealed||cardSession.cards[cardSession.index]?.id!==q.id)return;
+  cardSession.revealed=false;
   state.reviewUpdatedAt[q.id]=Date.now();
   state.cardProgress[q.id]={...scheduleCard(state.cardProgress[q.id],rating),lastSource:'flashcard'};
   if(rating==='good'||rating==='easy')delete state.mistakes[q.id];
   else if(rating==='hard'&&state.mistakes[q.id])state.mistakes[q.id]=Math.max(1,state.mistakes[q.id]-1);
   else if(rating==='again')state.mistakes[q.id]=(state.mistakes[q.id]||0)+1;
+  markStudyDay('review');
   save();cardSession.index++;updateChrome();
   if(cardSession.index<cardSession.cards.length){renderCard();return}
   if(cardSession.inPlan){advancePlan({items:cardSession.cards.length});return}
@@ -1099,7 +1213,9 @@ document.addEventListener('keydown',event=>{
     return;
   }
   if($('#flashcards').classList.contains('active')&&$('.card-session')){
-    if(!cardSession.revealed&&[' ','Enter'].includes(event.key)){event.preventDefault();$('#flipCard')?.click()}
+    if(!cardSession.revealed&&[' ','Enter'].includes(event.key)&&!event.target.closest('button,a,summary')){
+      event.preventDefault();$('#flipCard')?.click()
+    }
     else if(cardSession.revealed&&['1','2','3','4'].includes(event.key)){event.preventDefault();$$('[data-rate]')[Number(event.key)-1]?.click()}
   }
 });
